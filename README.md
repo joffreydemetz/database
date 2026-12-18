@@ -336,6 +336,7 @@ The generated SQL changes; every consumer runs it. In order of impact:
 
 ## Changelog
 
+- **2.3.1** (2026-12-18) — **security**: `quoteName()` / `qn()` double the identifier quote character inside a name (`` ` `` on MySQL, `"` on PostgreSQL and SQLite), so a name built from input can no longer close its quotes and run the rest as SQL; every valid identifier comes out unchanged.
 - **2.3.0** (2026-10-11) — see *Upgrading to 2.3.0*: LIMIT on its own line and offset-only kept, a changed WHERE glue throws, `quote()` quotes every string, union sub-queries keep their lines, PostgreSQL escaping without backslash doubling, `getTableCreate()` throws on a missing table (and on PostgreSQL), `sqlModes` applied by the PDO MySQL driver, profiles as objects on both drivers, alias-aware `isDriverAvailable()`, PostgreSQL socket as `host=`.
 
 ## License
