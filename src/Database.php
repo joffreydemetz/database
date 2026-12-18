@@ -501,7 +501,9 @@ abstract class Database implements DatabaseInterface
         continue;
       }
 
-      $parts[] = $this->nameQuote . $part . $this->nameQuote;
+      // the quote character inside a name is doubled (standard SQL), so the
+      // name cannot close its quotes early; a valid identifier is unchanged
+      $parts[] = $this->nameQuote . str_replace($this->nameQuote, $this->nameQuote . $this->nameQuote, $part) . $this->nameQuote;
     }
 
     return implode('.', $parts);

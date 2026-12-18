@@ -156,6 +156,36 @@ class PdoSqliteDatabaseTest extends TestCase
         $this->assertEquals('"table_name"', $quoted);
     }
 
+    /**
+     * An identifier holding the quote character is one identifier: it round
+     * trips, and a name crafted to close the quote early does not inject.
+     */
+    public function testAQuotedNameHoldingTheQuoteCharacterStaysOneIdentifier(): void
+    {
+        $q = $this->db->nameQuote;
+        $table = $this->db->quoteName('odd' . $q . 'name');
+
+        $this->db->setQuery('CREATE TABLE ' . $table . ' (id INTEGER)');
+        $this->db->execute();
+        $this->db->setQuery('INSERT INTO ' . $table . ' (id) VALUES (7)');
+        $this->db->execute();
+
+        $this->db->setQuery('SELECT id FROM ' . $table);
+        $this->assertEquals(7, $this->db->loadResult());
+
+        // closes the quote, then tries to read another table
+        $this->db->setQuery('SELECT ' . $this->db->quoteName('id' . $q . ', 1 AS ' . $q . 'x') . ' FROM ' . $table);
+        try {
+            $result = $this->db->loadResult();
+        } catch (\Throwable) {
+            $result = null;
+        }
+
+        // unquoted, it read `SELECT "id", 1 AS "x"` and returned 7; now it is one
+        // unknown column, which SQLite reads back as a string literal
+        $this->assertContains($result, [null, 'id' . $q . ', 1 AS ' . $q . 'x']);
+    }
+
     public function testEscape(): void
     {
         $escaped = $this->db->escape("Test's value");
