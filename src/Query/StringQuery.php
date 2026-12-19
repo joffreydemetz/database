@@ -19,6 +19,9 @@ class StringQuery extends Query
 {
     protected string $query = '';
 
+    /**
+     * @param  string  $query  The raw SQL; named parameters (`:name`) can be bound
+     */
     public function __construct(string $query = '')
     {
         $this->query = $query;

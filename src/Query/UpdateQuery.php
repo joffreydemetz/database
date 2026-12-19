@@ -32,6 +32,9 @@ class UpdateQuery extends Query implements WhereQueryInterface
     protected array $tables = [];
     protected bool $ignore = false;
     protected array $set = [];
+    /**
+     * @deprecated since 2.4.0, removed in 3.0.0: stored but never used (assignments are joined with a comma)
+     */
     protected string $setGlue = ',';
 
     /**
@@ -69,6 +72,10 @@ class UpdateQuery extends Query implements WhereQueryInterface
 
     /**
      * Set the column assignments
+     *
+     * @param  array|string  $conditions  One assignment (`a = 1`) or a list of them
+     * @param  string        $glue        Ignored: assignments are always joined with a comma
+     *                                    (deprecated since 2.4.0, removed in 3.0.0)
      */
     public function set(array|string $conditions, string $glue = ','): static
     {

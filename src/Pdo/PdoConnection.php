@@ -47,6 +47,9 @@ class PdoConnection extends Connection
     return $dsn;
   }
 
+  /**
+   * {@inheritDoc}
+   */
   public function connect(array $attrs = [])
   {
     if ($this->connection) {
@@ -71,12 +74,15 @@ class PdoConnection extends Connection
         $this->connection->exec('PRAGMA foreign_keys = ON');
       }
     } catch (\PDOException $e) {
-      throw new DatabaseException('Could not connect to PDO: ' . $e->getMessage(), $e->getCode(), $e);
+      throw new DatabaseException('Could not connect to PDO: ' . $e->getMessage(), (int)$e->getCode(), $e);
     }
 
     return $this->connection;
   }
 
+  /**
+   * {@inheritDoc}
+   */
   public function checkIfDriverAvailable()
   {
     if (!\defined('\\PDO::ATTR_DRIVER_NAME')) {

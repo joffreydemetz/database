@@ -20,6 +20,11 @@ class PdoSqliteDatabase extends PdoDatabase
     public string $nullDate = '1970-01-01 00:00:00';
     public string $nameQuote = '`';
 
+    /**
+     * SQLite driver over PDO: `dbname` is the file path, or `:memory:`.
+     *
+     * @param  array  $options  See Database::__construct()
+     */
     public function __construct(array $options)
     {
         $options['driver'] = 'sqlite';
@@ -62,14 +67,6 @@ class PdoSqliteDatabase extends PdoDatabase
      */
     public function escape(string $text, bool $extra = false): string
     {
-        if (\is_int($text)) {
-            return $text;
-        }
-
-        if (\is_float($text)) {
-            return str_replace(',', '.', (string)$text);
-        }
-
         // SQLite uses '' for escaping single quotes
         $text = str_replace("'", "''", (string)$text);
 
@@ -82,12 +79,18 @@ class PdoSqliteDatabase extends PdoDatabase
 
     // Database Information Methods
 
+    /**
+     * {@inheritDoc}
+     */
     public function getVersion(): string
     {
         $this->setQuery('SELECT sqlite_version()');
         return (string)$this->loadResult();
     }
 
+    /**
+     * {@inheritDoc}
+     */
     public function getCollation(): string|null
     {
         // SQLite doesn't have traditional collations like MySQL
@@ -95,6 +98,9 @@ class PdoSqliteDatabase extends PdoDatabase
         return 'BINARY';
     }
 
+    /**
+     * {@inheritDoc}
+     */
     public function getDatabaseName(): string
     {
         // For SQLite, return the database file path
@@ -103,6 +109,9 @@ class PdoSqliteDatabase extends PdoDatabase
 
     // Table Query Methods
 
+    /**
+     * {@inheritDoc}
+     */
     public function getTableList(): array
     {
         $this->setQuery("
@@ -116,6 +125,9 @@ class PdoSqliteDatabase extends PdoDatabase
         return $this->loadColumn() ?: [];
     }
 
+    /**
+     * {@inheritDoc}
+     */
     public function getTableColumns(string $table, bool $full = false): array
     {
         $table = str_replace('#__', $this->tablePrefix, $table);
@@ -147,6 +159,9 @@ class PdoSqliteDatabase extends PdoDatabase
         return $result;
     }
 
+    /**
+     * {@inheritDoc}
+     */
     public function getTableKeys(string $table): array
     {
         $table = str_replace('#__', $this->tablePrefix, $table);
@@ -194,6 +209,9 @@ class PdoSqliteDatabase extends PdoDatabase
         return $keys;
     }
 
+    /**
+     * {@inheritDoc}
+     */
     public function getTableCreate(array $tables): array
     {
         $results = [];
@@ -220,12 +238,18 @@ class PdoSqliteDatabase extends PdoDatabase
         return $results;
     }
 
+    /**
+     * {@inheritDoc}
+     */
     public function tableExists(string $table): bool
     {
         $table = str_replace('#__', $this->tablePrefix, $table);
         return in_array($table, $this->getTableList());
     }
 
+    /**
+     * {@inheritDoc}
+     */
     public function dropTable(string $table): void
     {
         if (!$this->tableExists($table)) {
@@ -237,6 +261,9 @@ class PdoSqliteDatabase extends PdoDatabase
         $this->execute();
     }
 
+    /**
+     * {@inheritDoc}
+     */
     public function renameTable(string $oldTable, string $newTable): void
     {
         if (!$this->tableExists($oldTable) || $this->tableExists($newTable)) {
@@ -249,6 +276,9 @@ class PdoSqliteDatabase extends PdoDatabase
         $this->execute();
     }
 
+    /**
+     * {@inheritDoc}
+     */
     public function truncateTable(string $table): void
     {
         if (!$this->tableExists($table)) {
@@ -271,6 +301,9 @@ class PdoSqliteDatabase extends PdoDatabase
 
     // Transaction Methods (SQLite-specific)
 
+    /**
+     * {@inheritDoc}
+     */
     public function transactionStart(): void
     {
         // SQLite supports BEGIN, BEGIN TRANSACTION, BEGIN IMMEDIATE, BEGIN EXCLUSIVE
@@ -278,12 +311,18 @@ class PdoSqliteDatabase extends PdoDatabase
         $this->execute();
     }
 
+    /**
+     * {@inheritDoc}
+     */
     public function transactionCommit(): void
     {
         $this->setQuery('COMMIT');
         $this->execute();
     }
 
+    /**
+     * {@inheritDoc}
+     */
     public function transactionRollback(): void
     {
         $this->setQuery('ROLLBACK');
@@ -300,11 +339,17 @@ class PdoSqliteDatabase extends PdoDatabase
         return (int)$this->sqlConn->lastInsertId();
     }
 
+    /**
+     * {@inheritDoc}
+     */
     public function charLength(string $field): string
     {
         return 'LENGTH(' . $field . ')';
     }
 
+    /**
+     * {@inheritDoc}
+     */
     public function concatenate(array $values, string $separator = ''): string
     {
         if ($separator) {

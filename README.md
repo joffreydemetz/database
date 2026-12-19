@@ -4,7 +4,7 @@ A developer-friendly database abstraction layer for PHP 8.2+ applications.
 
 **Unified Interface** - Write once, run anywhere. Switch between MySQL, PostgreSQL, and SQLite without changing your code.
 
-**Type-Safe** - Built with PHP 8.2+ features including enums, typed properties, and strict types for reliability.
+**Type-Safe** - Built with PHP 8.2+ features including enums and typed properties (`strict_types` comes with 3.0.0).
 
 **Developer-Friendly** - Fluent query builder, intuitive methods, and comprehensive error handling make database operations straightforward.
 
@@ -19,7 +19,7 @@ composer require jdz/database
 ```
 
 ## Requirements
-- PHP 8.2 or higher
+- PHP 8.2 or higher, tested on 8.2 to 8.6. Version 3.0.0 will require PHP 8.5: see [UPGRADE.md](UPGRADE.md).
 
 **Required Extensions (install as needed)**
 - `ext-pdo` - PDO extension (core requirement for PDO-based drivers)
@@ -109,7 +109,7 @@ leave it empty to fall back to the explicit `driver` + nested config.
 
 ### PDO-Based Drivers
 - **MySQL 5.7+** - Via PDO MySQL driver with full MySQL 8.0 support
-- **MariaDB 10.3+** - Via PDO MySQL driver with automatic MariaDB detection
+- **MariaDB 10.3+** - Via PDO MySQL driver (the MySQLi driver detects MariaDB: `MysqliDatabase::$mariadb`)
 - **PostgreSQL 12+** - Via PDO PostgreSQL driver with PostgreSQL-specific features
 - **SQLite 3+** - Via PDO SQLite driver for file-based and in-memory databases
 
@@ -121,9 +121,9 @@ All drivers share the same interface, making it easy to switch between them or s
 ## Core Features
 
 ### Database Operations
-- **Connection Management** - Automatic connection handling, reconnection support, and connection pooling  
+- **Connection Management** - Lazy connection, one reconnection when the server dropped it; one connection per instance  
 - **CRUD Operations** - Full support for Create, Read, Update, Delete with intuitive methods  
-- **Transaction Support** - BEGIN, COMMIT, ROLLBACK with savepoint support for PostgreSQL  
+- **Transaction Support** - BEGIN, COMMIT, ROLLBACK  
 - **Prepared Statements** - Automatic SQL injection protection through parameter binding  
 - **Multiple Result Formats** - Load as objects, arrays, single values, or custom classes  
 
@@ -132,7 +132,7 @@ All drivers share the same interface, making it easy to switch between them or s
 - **InsertQuery** - INSERT with VALUES or SET syntax, INSERT IGNORE, multiple row insertion  
 - **UpdateQuery** - UPDATE with SET, WHERE, JOIN, ORDER BY, LIMIT  
 - **DeleteQuery** - DELETE with WHERE, JOIN, ORDER BY, LIMIT  
-- **UnionQuery** - Combine queries with UNION and UNION DISTINCT  
+- **UnionQuery** - Combine queries with UNION ALL (the default) or UNION DISTINCT  
 - **StringQuery** - Use raw SQL with parameter binding when needed  
 
 ### Advanced Features
@@ -165,8 +165,14 @@ Results can be loaded in various formats:
 - **loadObjectList()** - Multiple rows as array of objects, optionally keyed by column
 - **loadAssoc()** - Single row as associative array
 - **loadAssocList()** - Multiple rows as associative arrays
+- **loadRowList()** - Multiple rows as numeric arrays
 - **loadColumn()** - Single column values as array
 - **loadResult()** - Single scalar value (useful for COUNT, SUM, etc.)
+
+The lists take an optional key column (`loadAssocList('id')`): each row is stored under its value in
+that column, so rows sharing a value overwrite each other, and a NULL value gives the key `''`.
+`loadObject()` and `loadObjectList()` take a class name and fill it on every driver (MySQLi since
+2.4.0), as `PDO::FETCH_CLASS` does: the columns first, then the constructor.
 
 ### Table Prefix System
 Use `#__` as a placeholder in table names, which gets replaced with your configured prefix. This allows writing portable code that works across different installations with different prefixes.
@@ -209,7 +215,7 @@ The library provides methods to inspect database structure and metadata:
 
 ## Transaction Handling
 
-Transactions ensure data consistency across multiple operations. Start a transaction with `transactionStart()`, execute your queries, then either `transactionCommit()` to save changes or `transactionRollback()` to undo them. PostgreSQL supports savepoints for fine-grained control within transactions.
+Transactions ensure data consistency across multiple operations. Start a transaction with `transactionStart()`, execute your queries, then either `transactionCommit()` to save changes or `transactionRollback()` to undo them.
 
 ## Examples
 
@@ -321,7 +327,8 @@ The generated SQL changes; every consumer runs it. In order of impact:
   out-of-range or truncated write instead of adjusting it: run a staging day before production.
 - **`LIMIT` on its own line** (`PHP_EOL`, like every clause) — byte-different SQL, same result.
   `setLimit(0, 20)` (an offset without a limit) now renders `LIMIT 18446744073709551615 OFFSET 20`
-  (MySQL's idiom for "every row after"); it used to be dropped.
+  (MySQL's idiom for "every row after"); it used to be dropped. That form is MySQL only: SQLite rejects
+  it, so outside MySQL pass a limit with the offset. In 3.0.0 each driver renders its own.
 - **A changed WHERE glue throws** (`QueryException`): `->where('a', 'OR')->where('b', 'AND')` used to glue
   everything with AND, silently. One glue per statement; group with parentheses inside a condition instead.
 - **`quote()` / `q()` quotes every string**: `q('123')` is `'123'` (it was a bare `123`). The PHP type
@@ -336,8 +343,7 @@ The generated SQL changes; every consumer runs it. In order of impact:
 
 ## Changelog
 
-- **2.3.1** (2026-12-18) — **security**: `quoteName()` / `qn()` double the identifier quote character inside a name (`` ` `` on MySQL, `"` on PostgreSQL and SQLite), so a name built from input can no longer close its quotes and run the rest as SQL; every valid identifier comes out unchanged.
-- **2.3.0** (2026-10-11) — see *Upgrading to 2.3.0*: LIMIT on its own line and offset-only kept, a changed WHERE glue throws, `quote()` quotes every string, union sub-queries keep their lines, PostgreSQL escaping without backslash doubling, `getTableCreate()` throws on a missing table (and on PostgreSQL), `sqlModes` applied by the PDO MySQL driver, profiles as objects on both drivers, alias-aware `isDriverAvailable()`, PostgreSQL socket as `host=`.
+See [CHANGELOG.md](CHANGELOG.md). Upgrading to 3.0.0: [UPGRADE.md](UPGRADE.md).
 
 ## License
 

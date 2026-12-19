@@ -22,6 +22,12 @@ class PdoDatabase extends Database
 	 */
 	protected mixed $sqlConn;
 
+	/**
+	 * PDO driver. `driver` defaults to `mysql` and `port` to 3306.
+	 *
+	 * @param  array  $options  See Database::__construct() and the README (driver, host, port, socket,
+	 *                          dbname, user, pass, charset)
+	 */
 	public function __construct(array $options)
 	{
 		if (empty($options['driver'])) {
@@ -55,6 +61,9 @@ class PdoDatabase extends Database
 		'NO_ENGINE_SUBSTITUTION',
 	];
 
+	/**
+	 * {@inheritDoc}
+	 */
 	public function connect()
 	{
 		if (!$this->sqlConn) {
@@ -87,6 +96,9 @@ class PdoDatabase extends Database
 		}
 	}
 
+	/**
+	 * {@inheritDoc}
+	 */
 	public function connected(): bool
 	{
 		if (!$this->sqlConn) {
@@ -102,22 +114,20 @@ class PdoDatabase extends Database
 		}
 	}
 
+	/**
+	 * {@inheritDoc}
+	 */
 	public function insertid(): int
 	{
 		$this->connect();
-		return $this->sqlConn->lastInsertId();
+		return (int)$this->sqlConn->lastInsertId();
 	}
 
+	/**
+	 * {@inheritDoc}
+	 */
 	public function escape(string $text, bool $extra = false): string
 	{
-		if (\is_int($text)) {
-			return $text;
-		}
-
-		if (\is_float($text)) {
-			return str_replace(',', '.', (string)$text);
-		}
-
 		$text = str_replace("'", "''", (string)$text);
 		// MySQL's escape sequences (addcslashes() wrote NUL and Ctrl-Z as octal, which MySQL misreads)
 		$text = strtr($text, ["\0" => '\\0', "\n" => '\\n', "\r" => '\\r', '\\' => '\\\\', "\x1a" => '\\Z']);
@@ -132,12 +142,18 @@ class PdoDatabase extends Database
 
 	// Database Information Methods
 
+	/**
+	 * {@inheritDoc}
+	 */
 	public function getVersion(): string
 	{
 		$this->setQuery('SELECT VERSION()');
 		return (string)$this->loadResult();
 	}
 
+	/**
+	 * {@inheritDoc}
+	 */
 	public function getCollation(): string|null
 	{
 		$this->setQuery('SELECT @@collation_database');
@@ -145,6 +161,9 @@ class PdoDatabase extends Database
 		return $result ? (string)$result : null;
 	}
 
+	/**
+	 * {@inheritDoc}
+	 */
 	public function getDatabaseName(): string
 	{
 		$this->setQuery('SELECT DATABASE()');
@@ -153,12 +172,18 @@ class PdoDatabase extends Database
 
 	// Table Query Methods
 
+	/**
+	 * {@inheritDoc}
+	 */
 	public function getTableList(): array
 	{
 		$this->setQuery('SHOW TABLES');
 		return $this->loadColumn() ?: [];
 	}
 
+	/**
+	 * {@inheritDoc}
+	 */
 	public function getTableColumns(string $table, bool $full = false): array
 	{
 		$table = str_replace('#__', $this->tablePrefix, $table);
@@ -177,6 +202,9 @@ class PdoDatabase extends Database
 		return $results;
 	}
 
+	/**
+	 * {@inheritDoc}
+	 */
 	public function getTableKeys(string $table): array
 	{
 		$table = str_replace('#__', $this->tablePrefix, $table);
@@ -184,6 +212,9 @@ class PdoDatabase extends Database
 		return $this->loadObjectList() ?: [];
 	}
 
+	/**
+	 * {@inheritDoc}
+	 */
 	public function getTableCreate(array $tables): array
 	{
 		$results = [];
@@ -204,12 +235,18 @@ class PdoDatabase extends Database
 		return $results;
 	}
 
+	/**
+	 * {@inheritDoc}
+	 */
 	public function tableExists(string $table): bool
 	{
 		$table = str_replace('#__', $this->tablePrefix, $table);
 		return in_array($table, $this->getTableList());
 	}
 
+	/**
+	 * {@inheritDoc}
+	 */
 	public function dropTable(string $table): void
 	{
 		if (!$this->tableExists($table)) {
@@ -221,6 +258,9 @@ class PdoDatabase extends Database
 		$this->execute();
 	}
 
+	/**
+	 * {@inheritDoc}
+	 */
 	public function renameTable(string $oldTable, string $newTable): void
 	{
 		if (!$this->tableExists($oldTable) || $this->tableExists($newTable)) {
@@ -233,6 +273,9 @@ class PdoDatabase extends Database
 		$this->execute();
 	}
 
+	/**
+	 * {@inheritDoc}
+	 */
 	public function truncateTable(string $table): void
 	{
 		if (!$this->tableExists($table)) {
@@ -248,6 +291,9 @@ class PdoDatabase extends Database
 
 	protected bool $profiling = false;
 
+	/**
+	 * Turn MySQL query profiling on for the session (`SET profiling = 1`). MySQL only.
+	 */
 	public function startProfiling(): void
 	{
 		$this->profiling = true;
@@ -255,6 +301,12 @@ class PdoDatabase extends Database
 		$this->execute();
 	}
 
+	/**
+	 * The profiles of the queries run since startProfiling(). MySQL only.
+	 *
+	 * @return object[]|null  One object per query (the SHOW PROFILES columns, plus `infos`: its
+	 *                        SHOW PROFILE rows), or null when profiling is off
+	 */
 	public function showProfiles(): array|null
 	{
 		if (!$this->profiling) {
@@ -277,6 +329,9 @@ class PdoDatabase extends Database
 		return $profiles;
 	}
 
+	/**
+	 * Turn MySQL query profiling off, if it was on. MySQL only.
+	 */
 	public function stopProfiling(): void
 	{
 		if ($this->profiling) {
@@ -286,6 +341,11 @@ class PdoDatabase extends Database
 		}
 	}
 
+	/**
+	 * Lock a table for writing (`LOCK TABLES … WRITE`). MySQL only.
+	 *
+	 * @param  string  $table  The table name, `#__` allowed
+	 */
 	public function lockTable(string $table): void
 	{
 		$table = str_replace('#__', $this->tablePrefix, $table);
@@ -293,6 +353,9 @@ class PdoDatabase extends Database
 		$this->execute();
 	}
 
+	/**
+	 * Release every table lock of the session (`UNLOCK TABLES`). MySQL only.
+	 */
 	public function unlockTables(): void
 	{
 		$this->setQuery('UNLOCK TABLES');
@@ -301,24 +364,36 @@ class PdoDatabase extends Database
 
 	// Transaction Methods
 
+	/**
+	 * {@inheritDoc}
+	 */
 	public function transactionStart(): void
 	{
 		$this->setQuery('START TRANSACTION');
 		$this->execute();
 	}
 
+	/**
+	 * {@inheritDoc}
+	 */
 	public function transactionCommit(): void
 	{
 		$this->setQuery('COMMIT');
 		$this->execute();
 	}
 
+	/**
+	 * {@inheritDoc}
+	 */
 	public function transactionRollback(): void
 	{
 		$this->setQuery('ROLLBACK');
 		$this->execute();
 	}
 
+	/**
+	 * {@inheritDoc}
+	 */
 	public function prepareStatement(string $query): PdoStatement
 	{
 		try {
@@ -328,6 +403,9 @@ class PdoDatabase extends Database
 		}
 	}
 
+	/**
+	 * {@inheritDoc}
+	 */
 	public function currentTimestamp(): string
 	{
 		return 'NOW()';

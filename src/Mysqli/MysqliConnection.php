@@ -17,6 +17,9 @@ class MysqliConnection extends Connection
    */
   protected mixed $connection = null;
 
+  /**
+   * {@inheritDoc}
+   */
   public function connect(array $attrs = [])
   {
     if ($this->connection) {
@@ -38,12 +41,15 @@ class MysqliConnection extends Connection
         throw new DatabaseException('Could not connect to MySQL: ' . $connection->connect_error, $connection->connect_errno);
       }
     } catch (\mysqli_sql_exception $e) {
-      throw new DatabaseException('Could not connect to MySQL: ' . $e->getMessage(), $e->getCode(), $e);
+      throw new DatabaseException('Could not connect to MySQL: ' . $e->getMessage(), (int)$e->getCode(), $e);
     }
 
     return $this->connection = $connection;
   }
 
+  /**
+   * {@inheritDoc}
+   */
   public function checkIfDriverAvailable()
   {
     if (!function_exists('mysqli_connect')) {

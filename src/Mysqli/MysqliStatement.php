@@ -36,7 +36,7 @@ class MysqliStatement implements StatementInterface
 		// PDO constants
 		'1'       => 'i',  // PDO::PARAM_INT
 		'2'       => 's',  // PDO::PARAM_STR
-		'3'       => 'b',  // PDO::PARAM_LOB
+		'3'       => 's',  // PDO::PARAM_LOB ('b' sends nothing without send_long_data())
 		'0'       => 's',  // PDO::PARAM_NULL (bound as a null string)
 		'5'       => 'i',  // PDO::PARAM_BOOL
 	];
@@ -66,6 +66,16 @@ class MysqliStatement implements StatementInterface
 	 * @var    string
 	 */
 	protected $query;
+
+	/**
+	 * The row class of FetchMode::CUSTOM_OBJECT.
+	 */
+	private string $fetchClass = \stdClass::class;
+
+	/**
+	 * The constructor arguments of the row class.
+	 */
+	private array $fetchClassArgs = [];
 
 	/**
 	 * Internal tracking flag to set whether there is a result set available for processing
@@ -112,6 +122,13 @@ class MysqliStatement implements StatementInterface
 		}
 	}
 
+	/**
+	 * Turn the named parameters (`:name`) of a query into `?` placeholders and remember
+	 * the position of each name; quoted literals are left alone.
+	 *
+	 * @param  string  $sql  The SQL with named parameters
+	 * @return string  The SQL with positional placeholders
+	 */
 	public function prepareParameterKeyMapping(string $sql): string
 	{
 		$escaped   	= false;
@@ -218,6 +235,9 @@ class MysqliStatement implements StatementInterface
 		return $literal;
 	}
 
+	/**
+	 * {@inheritDoc}
+	 */
 	public function bindParam(string|int $parameter, &$variable, string|int|ParamType $dataType = ParamType::STR, ?int $length = null, array $driverOptions = []): bool
 	{
 		// Normalize parameter key - check if we need to add ':' prefix for named parameters
@@ -235,22 +255,34 @@ class MysqliStatement implements StatementInterface
 		return true;
 	}
 
+	/**
+	 * {@inheritDoc}
+	 */
 	public function closeCursor(): void
 	{
 		$this->statement->free_result();
 		$this->result = false;
 	}
 
+	/**
+	 * {@inheritDoc}
+	 */
 	public function errorCode(): int
 	{
 		return (int)$this->statement->errno;
 	}
 
+	/**
+	 * {@inheritDoc}
+	 */
 	public function errorInfo(): string
 	{
 		return $this->statement->error;
 	}
 
+	/**
+	 * {@inheritDoc}
+	 */
 	public function execute(?array $parameters = null): bool
 	{
 		if (!empty($this->bindedValues)) {
@@ -293,7 +325,7 @@ class MysqliStatement implements StatementInterface
 				throw $e;
 			}
 		} catch (\Throwable $e) {
-			throw (new ExecutionFailureException($e->getMessage(), $e->getCode(), $e))
+			throw (new ExecutionFailureException($e->getMessage(), (int)$e->getCode(), $e))
 				->setSql((string)$this->query);
 		}
 
@@ -335,6 +367,9 @@ class MysqliStatement implements StatementInterface
 		return true;
 	}
 
+	/**
+	 * {@inheritDoc}
+	 */
 	public function fetch(?int $fetchStyle = null, int $cursorOffset = 0)
 	{
 		if (!$this->result) {
@@ -358,7 +393,7 @@ class MysqliStatement implements StatementInterface
 		}
 
 		// Handle both enum cases and int values
-		$mode = is_int($fetchStyle) ? FetchMode::from($fetchStyle) : $fetchStyle;
+		$mode = is_int($fetchStyle) ? FetchMode::tryFrom($fetchStyle) : $fetchStyle;
 
 		switch ($mode) {
 			case FetchMode::NUMERIC:
@@ -376,11 +411,20 @@ class MysqliStatement implements StatementInterface
 			case FetchMode::STANDARD_OBJECT:
 				return (object) array_combine($this->columnNames, $values);
 
+			case FetchMode::CUSTOM_OBJECT:
+				return $this->hydrate(array_combine($this->columnNames, $values));
+
 			default:
-				throw new \InvalidArgumentException("Unknown fetch type '{$fetchStyle}'");
+				throw new \InvalidArgumentException(sprintf("Unknown fetch type '%s'", $mode->name ?? $fetchStyle));
 		}
 	}
 
+	/**
+	 * One column of the next row.
+	 *
+	 * @param  int  $columnIndex  0-based column index
+	 * @return mixed  The value, null for a missing column, false when there is no row left
+	 */
 	public function fetchColumn(int $columnIndex = 0)
 	{
 		$row = $this->fetch(FetchMode::NUMERIC->value);
@@ -392,6 +436,9 @@ class MysqliStatement implements StatementInterface
 		return $row[$columnIndex] ?? null;
 	}
 
+	/**
+	 * {@inheritDoc}
+	 */
 	public function rowCount(): int
 	{
 		if (false === $this->columnNames) {
@@ -401,9 +448,42 @@ class MysqliStatement implements StatementInterface
 		return $this->statement->num_rows;
 	}
 
+	/**
+	 * Set the default fetch mode.
+	 *
+	 * With FetchMode::CUSTOM_OBJECT, $args are the class name and its constructor
+	 * arguments, as for \PDOStatement::setFetchMode(\PDO::FETCH_CLASS, ...).
+	 */
 	public function setFetchMode(int $fetchMode, ...$args): void
 	{
 		$this->defaultFetchStyle = $fetchMode;
+
+		if (FetchMode::CUSTOM_OBJECT->value === $fetchMode) {
+			$this->fetchClass     = $args[0] ?? \stdClass::class;
+			$this->fetchClassArgs = $args[1] ?? [];
+		}
+	}
+
+	/**
+	 * Build a row object as \PDO::FETCH_CLASS does: the columns are assigned
+	 * first, in the class scope, then the constructor runs.
+	 */
+	private function hydrate(array $row): object
+	{
+		$class  = new \ReflectionClass($this->fetchClass);
+		$object = $class->newInstanceWithoutConstructor();
+
+		(function (array $row): void {
+			foreach ($row as $name => $value) {
+				$this->$name = $value;
+			}
+		})->call($object, $row);
+
+		if ($constructor = $class->getConstructor()) {
+			$constructor->invokeArgs($object, $this->fetchClassArgs);
+		}
+
+		return $object;
 	}
 
 	private function bindValues(array $values): bool

@@ -22,6 +22,12 @@ abstract class Connection implements ConnectionInterface
 
 	protected mixed $connection = null;
 
+	/**
+	 * @param  string  $host    Server host (or socket path, driver-dependent)
+	 * @param  string  $dbname  Database name (the file path for SQLite)
+	 * @param  string  $user    User name
+	 * @param  string  $pass    Password
+	 */
 	public function __construct(string $host, string $dbname, string $user = '', string $pass = '')
 	{
 		$this->checkIfDriverAvailable();

@@ -7,6 +7,7 @@ use JDZ\Database\Exception\ExecutionFailureException;
 use JDZ\Database\Exception\PrepareStatementFailureException;
 use JDZ\Database\Mysqli\MysqliDatabase;
 use JDZ\Database\Query\StringQuery;
+use JDZ\Database\Tests\Fixtures\UserRow;
 use JDZ\Database\Tests\TestCase;
 use PHPUnit\Framework\Attributes\DataProvider;
 
@@ -349,6 +350,42 @@ class MysqliDatabaseTest extends TestCase
         $this->db->setQuery((new StringQuery('SELECT :v AS a, :v AS b'))->bindValue(':v', 'x'));
 
         $this->assertSame(['a' => 'x', 'b' => 'x'], $this->db->loadAssoc());
+    }
+
+    public function testALobParameterIsSent(): void
+    {
+        $this->db->setQuery((new StringQuery('SELECT HEX(:v) AS h'))->bindValue(':v', "bin\0ary", 'lob'));
+
+        $this->assertSame('62696E00617279', $this->db->loadResult());
+    }
+
+    public function testLoadObjectAndLoadObjectListWithAClass(): void
+    {
+        $this->db->setQuery($this->getMysqlTestTableSql('test_users'));
+        $this->db->execute();
+        $this->db->setQuery("INSERT INTO test_users (name, email, age) VALUES ('Ann', 'ann@example.com', 30), ('Bob', 'bob@example.com', 25)");
+        $this->db->execute();
+
+        $this->db->setQuery('SELECT id, name, email, age FROM test_users ORDER BY id');
+        $row = $this->db->loadObject(UserRow::class);
+        $this->assertInstanceOf(UserRow::class, $row);
+        $this->assertSame('Ann <ann@example.com>', $row->label());
+
+        $this->db->setQuery('SELECT id, name, email, age FROM test_users ORDER BY id');
+        $list = $this->db->loadObjectList('name', UserRow::class);
+        $this->assertSame(['Ann', 'Bob'], array_keys($list));
+        $this->assertSame('Bob <bob@example.com>', $list['Bob']->label());
+    }
+
+    public function testRecordExistsQuotesTheTableAndTheSelectedColumn(): void
+    {
+        $this->db->setQuery('CREATE TABLE IF NOT EXISTS #__users (`group` INT NOT NULL, `name` VARCHAR(20))');
+        $this->db->execute();
+        $this->db->setQuery("INSERT INTO #__users (`group`, `name`) VALUES (7, 'Ann')");
+        $this->db->execute();
+
+        $this->assertTrue($this->db->recordExists('#__users', ['name' => 'Ann'], 'group'));
+        $this->assertFalse($this->db->recordExists('#__users', ['name' => 'Bob'], 'group'));
     }
 
     public function testANullParameterIsBound(): void

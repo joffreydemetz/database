@@ -56,6 +56,9 @@ class PdoSqliteConnection extends Connection
         }
     }
 
+    /**
+     * {@inheritDoc}
+     */
     public function connect(array $attrs = [])
     {
         if ($this->connection) {
@@ -68,12 +71,15 @@ class PdoSqliteConnection extends Connection
             $this->connection = new \PDO($dsn, null, null, $attrs);
             $this->connection->setAttribute(\PDO::ATTR_ERRMODE, \PDO::ERRMODE_EXCEPTION);
         } catch (\PDOException $e) {
-            throw new DatabaseException('Could not connect to SQLite: ' . $e->getMessage(), $e->getCode(), $e);
+            throw new DatabaseException('Could not connect to SQLite: ' . $e->getMessage(), (int)$e->getCode(), $e);
         }
 
         return $this->connection;
     }
 
+    /**
+     * {@inheritDoc}
+     */
     public function checkIfDriverAvailable()
     {
         if (!\defined('\\PDO::ATTR_DRIVER_NAME')) {

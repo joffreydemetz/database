@@ -14,7 +14,6 @@ use JDZ\Database\Contract\ConnectionInterface;
 use JDZ\Database\Contract\StatementInterface;
 use JDZ\Database\Contract\QueryInterface;
 use JDZ\Database\FetchMode;
-use JDZ\Database\Query\Query;
 use JDZ\Database\Query\StringQuery;
 use JDZ\Database\Query\SelectQuery;
 
@@ -32,14 +31,30 @@ abstract class Database implements DatabaseInterface
   protected array $options;
   protected mixed $sqlConn;
 
-  protected ?Query $query = null;
+  protected ?QueryInterface $query = null;
+
+  /**
+   * @deprecated since 2.4.0, removed in 3.0.0: never read (LIMIT and OFFSET belong to the query)
+   */
   protected int $limit = 0;
+
+  /**
+   * @deprecated since 2.4.0, removed in 3.0.0: never read (LIMIT and OFFSET belong to the query)
+   */
   protected int $offset = 0;
 
   protected bool $executed = false;
   protected int $count = 0;
   protected bool $reconnecting = false;
+
+  /**
+   * @deprecated since 2.4.0, removed in 3.0.0: never read (errors are thrown as DatabaseException)
+   */
   protected int $errorNum = 0;
+
+  /**
+   * @deprecated since 2.4.0, removed in 3.0.0: never read (errors are thrown as DatabaseException)
+   */
   protected string $errorMsg;
 
   /**
@@ -59,9 +74,15 @@ abstract class Database implements DatabaseInterface
     return new static($config);
   }
 
+  /**
+   * Build the driver from its options. Nothing connects until the first query.
+   *
+   * @param  array  $options  Driver options (see the README): `tblprefix` (default ''), `sqlModes`,
+   *                          `driverOptions`, and the connection keys of the driver
+   */
   public function __construct(array $options)
   {
-    $this->tablePrefix = $options['tblprefix'];
+    $this->tablePrefix = $options['tblprefix'] ?? '';
     unset($options['tblprefix']);
 
     $options['sqlModes'] = $options['sqlModes'] ?? [];
@@ -73,17 +94,26 @@ abstract class Database implements DatabaseInterface
     $this->connection = null;
   }
 
+  /**
+   * Drop the connection handle.
+   */
   public function __destruct()
   {
     $this->disconnect();
   }
 
+  /**
+   * {@inheritDoc}
+   */
   public function disconnect()
   {
     $this->sqlConn = null;
     $this->connection = null;
   }
 
+  /**
+   * {@inheritDoc}
+   */
   public function execute()
   {
     $this->connect();
@@ -129,11 +159,17 @@ abstract class Database implements DatabaseInterface
     }
   }
 
+  /**
+   * {@inheritDoc}
+   */
   public function getQuery(): ?QueryInterface
   {
     return $this->query;
   }
 
+  /**
+   * {@inheritDoc}
+   */
   public function setQuery(QueryInterface|string $query): QueryInterface
   {
     $this->connect();
@@ -154,6 +190,12 @@ abstract class Database implements DatabaseInterface
     return $this->query;
   }
 
+  /**
+   * Replace the `#__` placeholder with the table prefix, outside '…' and "…" literals.
+   *
+   * @param  string  $sql  The SQL text
+   * @return string  The SQL with the prefix in place
+   */
   protected function replacePrefix(string $sql): string
   {
     $escaped   = false;
@@ -231,6 +273,11 @@ abstract class Database implements DatabaseInterface
    * FETCH
    *******************************/
 
+  /**
+   * Fetch the next row as an array indexed both by column name and by number.
+   *
+   * @return array|null|false  The row, false when there is none left, null without a statement
+   */
   protected function fetchRow(): array|null|false
   {
     if ($this->statement) {
@@ -239,6 +286,11 @@ abstract class Database implements DatabaseInterface
     return null;
   }
 
+  /**
+   * Fetch the next row as a numerically indexed array.
+   *
+   * @return array|null|false  The row, false when there is none left, null without a statement
+   */
   protected function fetchArray(): array|null|false
   {
     if ($this->statement) {
@@ -247,6 +299,11 @@ abstract class Database implements DatabaseInterface
     return null;
   }
 
+  /**
+   * Fetch the next row as an array indexed by column name.
+   *
+   * @return array|null|false  The row, false when there is none left, null without a statement
+   */
   protected function fetchAssoc(): array|null|false
   {
     if ($this->statement) {
@@ -255,6 +312,12 @@ abstract class Database implements DatabaseInterface
     return null;
   }
 
+  /**
+   * Fetch the next row with the statement's fetch mode (an object of the class set by
+   * loadObject() or loadObjectList()).
+   *
+   * @return object|null|false  The row, false when there is none left, null without a statement
+   */
   protected function fetchObject(): object|null|false
   {
     if ($this->statement) {
@@ -267,6 +330,9 @@ abstract class Database implements DatabaseInterface
    * LOAD QUERY RESULTS
    *******************************/
 
+  /**
+   * {@inheritDoc}
+   */
   public function loadAssoc(): array|null
   {
     $this->execute();
@@ -281,6 +347,9 @@ abstract class Database implements DatabaseInterface
     return $result;
   }
 
+  /**
+   * {@inheritDoc}
+   */
   public function loadRow(): array|null
   {
     $this->execute();
@@ -295,6 +364,9 @@ abstract class Database implements DatabaseInterface
     return $result;
   }
 
+  /**
+   * {@inheritDoc}
+   */
   public function loadColumn(string|int $column = 0): array
   {
     $this->execute();
@@ -309,6 +381,9 @@ abstract class Database implements DatabaseInterface
     return $results;
   }
 
+  /**
+   * {@inheritDoc}
+   */
   public function loadResult()
   {
     $this->execute();
@@ -325,6 +400,9 @@ abstract class Database implements DatabaseInterface
     return $result;
   }
 
+  /**
+   * {@inheritDoc}
+   */
   public function loadObject(string $class = \stdClass::class): object|null
   {
     if ($this->statement) {
@@ -349,6 +427,9 @@ abstract class Database implements DatabaseInterface
     return $result;
   }
 
+  /**
+   * {@inheritDoc}
+   */
   public function loadAssocList(string $key = '', string $column = ''): array
   {
     $this->execute();
@@ -358,7 +439,8 @@ abstract class Database implements DatabaseInterface
       $value = $column ? ($row[$column] ?? $row) : $row;
 
       if ($key) {
-        $results[$row[$key]] = $value;
+        // a NULL key becomes '' (what PHP did silently before 8.5)
+        $results[$row[$key] ?? ''] = $value;
       } else {
         $results[] = $value;
       }
@@ -369,6 +451,9 @@ abstract class Database implements DatabaseInterface
     return $results;
   }
 
+  /**
+   * {@inheritDoc}
+   */
   public function loadRowList(string $key = ''): array
   {
     $this->execute();
@@ -376,7 +461,7 @@ abstract class Database implements DatabaseInterface
     $results = [];
     while ($row = $this->fetchArray()) {
       if ($key) {
-        $results[$row[$key]] = $row;
+        $results[$row[$key] ?? ''] = $row;
       } else {
         $results[] = $row;
       }
@@ -387,6 +472,9 @@ abstract class Database implements DatabaseInterface
     return $results;
   }
 
+  /**
+   * {@inheritDoc}
+   */
   public function loadObjectList(string $key = '', string $class = \stdClass::class): array
   {
     if ($this->statement) {
@@ -404,7 +492,7 @@ abstract class Database implements DatabaseInterface
     $results = [];
     while ($row = $this->fetchObject()) {
       if ($key) {
-        $results[$row->$key] = $row;
+        $results[$row->$key ?? ''] = $row;
       } else {
         $results[] = $row;
       }
@@ -415,6 +503,9 @@ abstract class Database implements DatabaseInterface
     return $results;
   }
 
+  /**
+   * {@inheritDoc}
+   */
   public function getNumRows(): int
   {
     $this->connect();
@@ -426,6 +517,9 @@ abstract class Database implements DatabaseInterface
     return 0;
   }
 
+  /**
+   * {@inheritDoc}
+   */
   public function getAffectedRows(): int
   {
     $this->connect();
@@ -437,6 +531,11 @@ abstract class Database implements DatabaseInterface
     return 0;
   }
 
+  /**
+   * Close the cursor of the current statement so the next query can run.
+   *
+   * @return void
+   */
   protected function freeResult()
   {
     $this->executed = false;
@@ -450,6 +549,9 @@ abstract class Database implements DatabaseInterface
    * RECORDS QUERY SHORTCUTS
    *******************************/
 
+  /**
+   * {@inheritDoc}
+   */
   public function recordExists(string $tblName, array $properties, string $selectField = 'id'): bool
   {
     if (empty($properties)) {
@@ -461,7 +563,12 @@ abstract class Database implements DatabaseInterface
       $where[] = $this->quoteName($key) . '=' . $this->quote($value);
     }
 
-    $this->setQuery(' SELECT ' . $selectField . ' FROM ' . $tblName . ' WHERE ' . implode(' AND ', $where));
+    // the prefix is swapped before quoting: replacePrefix() leaves "…" alone
+    $this->setQuery(
+      'SELECT ' . $this->quoteName($selectField)
+        . ' FROM ' . $this->quoteName($this->replacePrefix($tblName))
+        . ' WHERE ' . implode(' AND ', $where)
+    );
 
     $id = (int) $this->loadResult();
 
@@ -485,6 +592,9 @@ abstract class Database implements DatabaseInterface
     return '\'' . $text . '\'';
   }
 
+  /**
+   * {@inheritDoc}
+   */
   public function quoteName(string $name, string|null $as = null): string
   {
     $quotedName = $this->quoteNameStr(explode('.', $name));
@@ -493,6 +603,12 @@ abstract class Database implements DatabaseInterface
     return $quotedName . $quotedAs;
   }
 
+  /**
+   * Quote each part of a dotted name, doubling the quote character inside a part.
+   *
+   * @param  array<string|null>  $strArr  The parts (`['db', 'table']`); a null part is skipped
+   * @return string    The quoted parts joined with a dot
+   */
   protected function quoteNameStr(array $strArr): string
   {
     $parts = [];
@@ -537,6 +653,9 @@ abstract class Database implements DatabaseInterface
    * SANITIZE
    *******************************/
 
+  /**
+   * {@inheritDoc}
+   */
   public function escape(string $text, bool $extra = false): string
   {
     // Note: Driver-specific implementations should override this
@@ -548,16 +667,25 @@ abstract class Database implements DatabaseInterface
     return $text;
   }
 
+  /**
+   * {@inheritDoc}
+   */
   public function getNullDate(bool $dateTime = true): string
   {
     return true === $dateTime ? $this->nullDate : substr($this->nullDate, 0, 10);
   }
 
+  /**
+   * {@inheritDoc}
+   */
   public function isNullDate(string $testDate): bool
   {
     return '' === $testDate || substr($this->nullDate, 0, 10) === substr($testDate, 0, 10);
   }
 
+  /**
+   * {@inheritDoc}
+   */
   public function valuesToString(array $values): string
   {
     $in = [];
@@ -567,16 +695,25 @@ abstract class Database implements DatabaseInterface
     return implode(', ', $in);
   }
 
+  /**
+   * {@inheritDoc}
+   */
   public function currentTimestamp(): string
   {
     return 'CURRENT_TIMESTAMP';
   }
 
+  /**
+   * {@inheritDoc}
+   */
   public function charLength(string $field): string
   {
     return 'CHAR_LENGTH(' . $field . ')';
   }
 
+  /**
+   * {@inheritDoc}
+   */
   public function concatenate(array $values, string $separator = ''): string
   {
     if ($separator) {

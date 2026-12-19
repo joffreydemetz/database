@@ -1,10 +1,59 @@
 # Upgrade Guide
 
-## Typed Query Elements (NEW)
+## From 2.x to 3.0.0
+
+3.0.0 requires **PHP 8.5**. Until you move, stay on `^2.4`: 2.4.0 runs on PHP 8.2 to 8.6 without a
+deprecation and keeps receiving fixes on the `2.4` branch.
+
+### Requirements
+
+- `"php": ">=8.5"`; the test suite moves to PHPUnit 13.
+
+### Strict types
+
+Every file declares `strict_types=1`. What it changes for callers:
+
+- `port` must be an int. A port read from an environment variable, or from a DSN query string
+  (`?port=3307`), arrives as a string: cast it with `(int)`.
+- Your own calls are not affected: strict mode follows the file that makes the call.
+
+### Removed
+
+- `Database::$limit`, `$offset`, `$errorNum`, `$errorMsg`: never read (deprecated in 2.4.0).
+- The `$glue` argument of `InsertQuery::set()` and `UpdateQuery::set()`, and their `$setGlue`
+  property: assignments are always joined with a comma (deprecated in 2.4.0).
+
+### Changed
+
+- **Return types everywhere.** `connect()`, `disconnect()`, `execute()`, `loadResult()` and
+  `freeResult()` get their return types, in `DatabaseInterface` too. A class that extends a driver or
+  implements the interface must declare them.
+- **`LIMIT` / `OFFSET` are rendered by the driver.** An offset without a limit becomes
+  `LIMIT -1 OFFSET n` on SQLite and `OFFSET n` on PostgreSQL; MySQL keeps
+  `LIMIT 18446744073709551615 OFFSET n`. In 2.x the MySQL form goes to every driver, and SQLite rejects
+  it: on 2.x, pass a limit with the offset outside MySQL.
+- **`MysqliStatement`** gets typed properties (internal; matters only to a subclass).
+
+### Planned, settled with the release
+
+- The `e()`, `q()` and `qn()` shortcuts in `DatabaseInterface`, or their removal.
+- The public mutable properties (`tablePrefix`, `nullDate`, `nameQuote`, `dateFormat`,
+  `lastQueryStr`): `nameQuote` changes the SQL dialect when written.
+- Value-binding helpers on the builders (`whereEquals($column, $value)`), so callers stop quoting by
+  hand (a feature, not a break).
+
+## From 1.x to 2.0.0
+
+Written during the 2.0 rewrite and kept as it was. The `Query\Element` classes it describes were not
+kept: what 2.0.0 shipped is one builder per statement in `JDZ\Database\Query` (`SelectQuery`,
+`InsertQuery`, `UpdateQuery`, `DeleteQuery`, `UnionQuery`, `StringQuery`) and the escaping and SQL
+helpers on the `Database` instance.
+
+### Typed Query Elements (NEW)
 
 The query builder now uses strongly-typed Element classes in the `JDZ\Database\Query\Element` namespace instead of generic `Element` instances. This provides better IDE support, type safety, and clearer code intent.
 
-### New Element Classes
+#### New Element Classes
 
 All SQL clause components now have dedicated typed classes:
 
@@ -23,14 +72,14 @@ All SQL clause components now have dedicated typed classes:
 - **`ValuesElement`** - VALUES for INSERT
 - **`UnionElement`** - UNION/UNION DISTINCT
 
-### Benefits
+#### Benefits
 
 1. **Type Safety** - IDEs can provide better autocomplete and type checking
 2. **Self-Documenting** - Code clearly shows what SQL clause is being built
 3. **Simplified Logic** - Element-specific logic encapsulated in dedicated classes
 4. **Better Testing** - Each element type can be tested independently
 
-### Example
+#### Example
 
 **Internal Implementation (you don't need to change anything):**
 
@@ -59,11 +108,11 @@ The internal representation now uses typed elements for better code quality and 
 
 ---
 
-## Query Class Refactoring (BREAKING CHANGE)
+### Query Class Refactoring (BREAKING CHANGE)
 
 The monolithic `Query` class has been split into specialized query builders in the `JDZ\Database\Query` namespace. This provides better type safety, clearer code, and eliminates unnecessary null properties.
 
-### New Query Classes
+#### New Query Classes
 
 The following query-specific classes are now available:
 
@@ -72,9 +121,9 @@ The following query-specific classes are now available:
 - **`JDZ\Database\Query\UpdateQuery`** - For UPDATE queries
 - **`JDZ\Database\Query\InsertQuery`** - For INSERT queries
 
-### Migration Path
+#### Migration Path
 
-#### Using Factory Methods (Recommended)
+##### Using Factory Methods (Recommended)
 
 **Before:**
 ```php
@@ -98,7 +147,7 @@ $query = $db->createSelectQuery()
 $db->setQuery($query);
 ```
 
-### Factory Methods
+#### Factory Methods
 
 Use these factory methods on the `Database` instance:
 
@@ -116,9 +165,9 @@ $query = $db->createUpdateQuery();
 $query = $db->createInsertQuery();
 ```
 
-### Detailed Examples
+#### Detailed Examples
 
-#### SELECT Query
+##### SELECT Query
 
 **Before:**
 ```php
@@ -146,7 +195,7 @@ $query = $db->createSelectQuery()
     ->setLimit(10, 0);
 ```
 
-#### DELETE Query
+##### DELETE Query
 
 **Before:**
 ```php
@@ -164,7 +213,7 @@ $query = $db->createDeleteQuery()
     ->bindValue(':id', 123);
 ```
 
-#### UPDATE Query
+##### UPDATE Query
 
 **Before:**
 ```php
@@ -212,7 +261,7 @@ $query = $db->createUpdateQuery()
     ->set('u.name = p.display_name');
 ```
 
-#### INSERT Query
+##### INSERT Query
 
 **Before:**
 ```php
@@ -234,7 +283,7 @@ $query = $db->createInsertQuery()
     ->bindValue(':email', 'john@example.com');
 ```
 
-### Benefits of New Structure
+#### Benefits of New Structure
 
 1. **No Null Properties** - Each query class only contains properties it needs
 2. **Better IDE Support** - Autocomplete shows only relevant methods for each query type
@@ -243,7 +292,7 @@ $query = $db->createInsertQuery()
 5. **Easier Testing** - Each query type can be tested independently
 6. **Single Responsibility** - Each class has a clear, focused purpose
 
-### Backward Compatibility
+#### Backward Compatibility
 
 The old `JDZ\Database\Query` class is **deprecated** but remains functional for backward compatibility. It will be removed in the next major version.
 
@@ -255,15 +304,15 @@ The old `JDZ\Database\Query` class is **deprecated** but remains functional for 
 
 ---
 
-## Deprecated Query Methods
+### Deprecated Query Methods
 
 The following methods in the `Query` class are deprecated and will be removed in a future version. They currently delegate to the `Database` class but should be accessed directly from the database instance.
 
-### Database-Specific SQL Functions
+#### Database-Specific SQL Functions
 
 These methods have been moved to the `Database` class because they generate database-specific SQL syntax.
 
-#### `currentTimestamp()`
+##### `currentTimestamp()`
 
 **Before:**
 ```php
@@ -281,7 +330,7 @@ $timestamp = $db->currentTimestamp();
 
 ---
 
-#### `concatenate(array $values, string $separator = '')`
+##### `concatenate(array $values, string $separator = '')`
 
 **Before:**
 ```php
@@ -300,7 +349,7 @@ $concat = $db->concatenate(['field1', 'field2'], ', ');
 
 ---
 
-#### `charLength(string $field)`
+##### `charLength(string $field)`
 
 **Before:**
 ```php
@@ -318,11 +367,11 @@ $length = $db->charLength('username');
 
 ---
 
-### Database Utility Methods
+#### Database Utility Methods
 
 These methods are database operations, not query building operations, and should be called directly on the database instance.
 
-#### `escape(string $text, bool $extra = false)`
+##### `escape(string $text, bool $extra = false)`
 
 **Before:**
 ```php
@@ -338,7 +387,7 @@ $escaped = $db->escape($text);
 
 ---
 
-#### `quote(string $text, bool $escape = true)`
+##### `quote(string $text, bool $escape = true)`
 
 **Before:**
 ```php
@@ -354,7 +403,7 @@ $quoted = $db->quote($text);
 
 ---
 
-#### `quoteName(string $name, ?string $as = null)`
+##### `quoteName(string $name, ?string $as = null)`
 
 **Before:**
 ```php
@@ -372,7 +421,7 @@ $quotedName = $db->quoteName('table', 't');
 
 ---
 
-#### `dateFormat()`
+##### `dateFormat()`
 
 **Before:**
 ```php
@@ -388,7 +437,7 @@ $format = $db->dateFormat; // Property access, not method call
 
 ---
 
-#### `nullDate(bool $quoted = true)`
+##### `nullDate(bool $quoted = true)`
 
 **Before:**
 ```php
@@ -406,7 +455,7 @@ $nullDate = $db->getNullDate();              // Unquoted
 
 ---
 
-#### `dump()`
+##### `dump()`
 
 **Before:**
 ```php
@@ -422,11 +471,11 @@ $sql = str_replace('#__', $db->tablePrefix, (string)$query);
 
 ---
 
-### Shorthand Aliases
+#### Shorthand Aliases
 
 These shorthand aliases are deprecated in favor of explicit method names on the database instance.
 
-#### `e(string $text, bool $extra = false)`
+##### `e(string $text, bool $extra = false)`
 
 **Before:**
 ```php
@@ -442,7 +491,7 @@ $escaped = $db->escape($text);
 
 ---
 
-#### `q(string $text, bool $escape = true)`
+##### `q(string $text, bool $escape = true)`
 
 **Before:**
 ```php
@@ -458,7 +507,7 @@ $quoted = $db->quote($text);
 
 ---
 
-#### `qn(string $name, ?string $as = null)`
+##### `qn(string $name, ?string $as = null)`
 
 **Before:**
 ```php
@@ -474,7 +523,7 @@ $quotedName = $db->quoteName('column');
 
 ---
 
-## Migration Summary
+### Migration Summary
 
 All deprecated methods fall into one of these categories:
 

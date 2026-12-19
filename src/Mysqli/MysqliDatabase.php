@@ -24,6 +24,13 @@ class MysqliDatabase extends Database
 	 */
 	protected mixed $sqlConn;
 
+	/**
+	 * MySQLi driver. Without `sqlModes`, the session runs with STRICT_TRANS_TABLES,
+	 * ERROR_FOR_DIVISION_BY_ZERO and NO_ENGINE_SUBSTITUTION.
+	 *
+	 * @param  array  $options  See Database::__construct() and the README (host, port, socket, dbname,
+	 *                          user, pass, charset)
+	 */
 	public function __construct(array $options)
 	{
 		if (empty($options['sqlModes'])) {
@@ -40,6 +47,9 @@ class MysqliDatabase extends Database
 		parent::__construct($options);
 	}
 
+	/**
+	 * {@inheritDoc}
+	 */
 	public function connect()
 	{
 		if (!$this->sqlConn) {
@@ -70,6 +80,9 @@ class MysqliDatabase extends Database
 		}
 	}
 
+	/**
+	 * {@inheritDoc}
+	 */
 	public function connected(): bool
 	{
 		if (!$this->sqlConn) {
@@ -84,6 +97,9 @@ class MysqliDatabase extends Database
 		}
 	}
 
+	/**
+	 * {@inheritDoc}
+	 */
 	public function disconnect()
 	{
 		if ($this->sqlConn) {
@@ -93,6 +109,9 @@ class MysqliDatabase extends Database
 		parent::disconnect();
 	}
 
+	/**
+	 * {@inheritDoc}
+	 */
 	public function insertid(): int
 	{
 		$this->connect();
@@ -100,16 +119,11 @@ class MysqliDatabase extends Database
 		return $this->sqlConn->insert_id;
 	}
 
+	/**
+	 * {@inheritDoc}
+	 */
 	public function escape(string $text, bool $extra = false): string
 	{
-		if (\is_int($text)) {
-			return $text;
-		}
-
-		if (\is_float($text)) {
-			return str_replace(',', '.', (string)$text);
-		}
-
 		$this->connect();
 
 		$result = $this->sqlConn->real_escape_string((string)$text);
@@ -123,12 +137,18 @@ class MysqliDatabase extends Database
 
 	// Database Information Methods
 
+	/**
+	 * {@inheritDoc}
+	 */
 	public function getVersion(): string
 	{
 		$this->connect();
 		return $this->sqlConn->server_info;
 	}
 
+	/**
+	 * {@inheritDoc}
+	 */
 	public function getCollation(): string|null
 	{
 		$this->setQuery('SELECT @@collation_database');
@@ -136,6 +156,9 @@ class MysqliDatabase extends Database
 		return $result ? (string)$result : null;
 	}
 
+	/**
+	 * {@inheritDoc}
+	 */
 	public function getDatabaseName(): string
 	{
 		$this->setQuery('SELECT DATABASE()');
@@ -144,12 +167,18 @@ class MysqliDatabase extends Database
 
 	// Table Query Methods
 
+	/**
+	 * {@inheritDoc}
+	 */
 	public function getTableList(): array
 	{
 		$this->setQuery('SHOW TABLES');
 		return $this->loadColumn() ?: [];
 	}
 
+	/**
+	 * {@inheritDoc}
+	 */
 	public function getTableColumns(string $table, bool $full = false): array
 	{
 		$table = str_replace('#__', $this->tablePrefix, $table);
@@ -169,6 +198,9 @@ class MysqliDatabase extends Database
 		return $result;
 	}
 
+	/**
+	 * {@inheritDoc}
+	 */
 	public function getTableKeys(string $table): array
 	{
 		$table = str_replace('#__', $this->tablePrefix, $table);
@@ -177,6 +209,9 @@ class MysqliDatabase extends Database
 		return $this->loadObjectList() ?: [];
 	}
 
+	/**
+	 * {@inheritDoc}
+	 */
 	public function getTableCreate(array $tables): array
 	{
 		$results = [];
@@ -197,12 +232,18 @@ class MysqliDatabase extends Database
 		return $results;
 	}
 
+	/**
+	 * {@inheritDoc}
+	 */
 	public function tableExists(string $table): bool
 	{
 		$table = str_replace('#__', $this->tablePrefix, $table);
 		return in_array($table, $this->getTableList());
 	}
 
+	/**
+	 * {@inheritDoc}
+	 */
 	public function dropTable(string $table): void
 	{
 		if (!$this->tableExists($table)) {
@@ -214,6 +255,9 @@ class MysqliDatabase extends Database
 		$this->execute();
 	}
 
+	/**
+	 * {@inheritDoc}
+	 */
 	public function renameTable(string $oldTable, string $newTable): void
 	{
 		if (!$this->tableExists($oldTable) || $this->tableExists($newTable)) {
@@ -226,6 +270,9 @@ class MysqliDatabase extends Database
 		$this->execute();
 	}
 
+	/**
+	 * {@inheritDoc}
+	 */
 	public function truncateTable(string $table): void
 	{
 		if (!$this->tableExists($table)) {
@@ -241,6 +288,9 @@ class MysqliDatabase extends Database
 
 	protected bool $profiling = false;
 
+	/**
+	 * Turn MySQL query profiling on for the session (`SET profiling = 1`).
+	 */
 	public function startProfiling(): void
 	{
 		$this->profiling = true;
@@ -248,6 +298,12 @@ class MysqliDatabase extends Database
 		$this->execute();
 	}
 
+	/**
+	 * The profiles of the queries run since startProfiling().
+	 *
+	 * @return object[]|null  One object per query (the SHOW PROFILES columns, plus `infos`: its
+	 *                        SHOW PROFILE rows), or null when profiling is off
+	 */
 	public function showProfiles(): array|null
 	{
 		if (!$this->profiling) {
@@ -269,6 +325,9 @@ class MysqliDatabase extends Database
 		return $profiles;
 	}
 
+	/**
+	 * Turn MySQL query profiling off, if it was on.
+	 */
 	public function stopProfiling(): void
 	{
 		if ($this->profiling) {
@@ -278,6 +337,12 @@ class MysqliDatabase extends Database
 		}
 	}
 
+	/**
+	 * Lock a table for writing (`LOCK TABLES … WRITE`), run outside a prepared statement.
+	 *
+	 * @param  string  $table  The table name, `#__` allowed
+	 * @throws ExecutionFailureException
+	 */
 	public function lockTable(string $table): void
 	{
 		$this->connect();
@@ -291,6 +356,11 @@ class MysqliDatabase extends Database
 		}
 	}
 
+	/**
+	 * Release every table lock of the session (`UNLOCK TABLES`).
+	 *
+	 * @throws ExecutionFailureException
+	 */
 	public function unlockTables(): void
 	{
 		$this->connect();
@@ -306,6 +376,9 @@ class MysqliDatabase extends Database
 	// START TRANSACTION / COMMIT / ROLLBACK cannot go through a prepared statement
 	// ("not supported in the prepared statement protocol"): use the connection's own calls
 
+	/**
+	 * {@inheritDoc}
+	 */
 	public function transactionStart(): void
 	{
 		$this->connect();
@@ -315,6 +388,9 @@ class MysqliDatabase extends Database
 		}
 	}
 
+	/**
+	 * {@inheritDoc}
+	 */
 	public function transactionCommit(): void
 	{
 		$this->connect();
@@ -324,6 +400,9 @@ class MysqliDatabase extends Database
 		}
 	}
 
+	/**
+	 * {@inheritDoc}
+	 */
 	public function transactionRollback(): void
 	{
 		$this->connect();
@@ -333,15 +412,21 @@ class MysqliDatabase extends Database
 		}
 	}
 
+	/**
+	 * {@inheritDoc}
+	 */
 	public function prepareStatement(string $query): MysqliStatement
 	{
 		try {
 			return new MysqliStatement($this->sqlConn, $query);
 		} catch (\mysqli_sql_exception $e) {
-			throw new PrepareStatementFailureException($e->getMessage(), $e->getCode(), $e);
+			throw new PrepareStatementFailureException($e->getMessage(), (int)$e->getCode(), $e);
 		}
 	}
 
+	/**
+	 * {@inheritDoc}
+	 */
 	public function currentTimestamp(): string
 	{
 		return 'NOW()';

@@ -20,6 +20,11 @@ class PdoPostgresqlDatabase extends PdoDatabase
     public string $nullDate = '1970-01-01 00:00:00';
     public string $nameQuote = '"';
 
+    /**
+     * PostgreSQL driver over PDO; `port` defaults to 5432.
+     *
+     * @param  array  $options  See PdoDatabase::__construct()
+     */
     public function __construct(array $options)
     {
         $options['driver'] = 'pgsql';
@@ -36,14 +41,6 @@ class PdoPostgresqlDatabase extends PdoDatabase
      */
     public function escape(string $text, bool $extra = false): string
     {
-        if (\is_int($text)) {
-            return $text;
-        }
-
-        if (\is_float($text)) {
-            return str_replace(',', '.', (string)$text);
-        }
-
         // pg_escape_string() semantics under standard_conforming_strings = on
         // (the default since 9.1): the quote is doubled, a backslash is a plain
         // character (2.3.0 — it used to be doubled, which broke every backslash)
@@ -58,12 +55,18 @@ class PdoPostgresqlDatabase extends PdoDatabase
 
     // Database Information Methods
 
+    /**
+     * {@inheritDoc}
+     */
     public function getVersion(): string
     {
         $this->setQuery('SELECT VERSION()');
         return (string)$this->loadResult();
     }
 
+    /**
+     * {@inheritDoc}
+     */
     public function getCollation(): string|null
     {
         $this->setQuery("SELECT datcollate FROM pg_database WHERE datname = current_database()");
@@ -71,6 +74,9 @@ class PdoPostgresqlDatabase extends PdoDatabase
         return $result ? (string)$result : null;
     }
 
+    /**
+     * {@inheritDoc}
+     */
     public function getDatabaseName(): string
     {
         $this->setQuery('SELECT current_database()');
@@ -79,6 +85,9 @@ class PdoPostgresqlDatabase extends PdoDatabase
 
     // Table Query Methods
 
+    /**
+     * {@inheritDoc}
+     */
     public function getTableList(): array
     {
         $this->setQuery("
@@ -90,6 +99,9 @@ class PdoPostgresqlDatabase extends PdoDatabase
         return $this->loadColumn() ?: [];
     }
 
+    /**
+     * {@inheritDoc}
+     */
     public function getTableColumns(string $table, bool $full = false): array
     {
         $table = str_replace('#__', $this->tablePrefix, $table);
@@ -129,6 +141,9 @@ class PdoPostgresqlDatabase extends PdoDatabase
         return $result;
     }
 
+    /**
+     * {@inheritDoc}
+     */
     public function getTableKeys(string $table): array
     {
         $table = str_replace('#__', $this->tablePrefix, $table);
@@ -161,12 +176,18 @@ class PdoPostgresqlDatabase extends PdoDatabase
         throw new DatabaseException('getTableCreate() is not supported on PostgreSQL.');
     }
 
+    /**
+     * {@inheritDoc}
+     */
     public function tableExists(string $table): bool
     {
         $table = str_replace('#__', $this->tablePrefix, $table);
         return in_array($table, $this->getTableList());
     }
 
+    /**
+     * {@inheritDoc}
+     */
     public function dropTable(string $table): void
     {
         if (!$this->tableExists($table)) {
@@ -178,6 +199,9 @@ class PdoPostgresqlDatabase extends PdoDatabase
         $this->execute();
     }
 
+    /**
+     * {@inheritDoc}
+     */
     public function renameTable(string $oldTable, string $newTable): void
     {
         if (!$this->tableExists($oldTable) || $this->tableExists($newTable)) {
@@ -190,6 +214,9 @@ class PdoPostgresqlDatabase extends PdoDatabase
         $this->execute();
     }
 
+    /**
+     * {@inheritDoc}
+     */
     public function truncateTable(string $table): void
     {
         if (!$this->tableExists($table)) {
@@ -203,6 +230,9 @@ class PdoPostgresqlDatabase extends PdoDatabase
 
     // Transaction Methods (PostgreSQL-specific)
 
+    /**
+     * {@inheritDoc}
+     */
     public function transactionStart(): void
     {
         // PostgreSQL supports both BEGIN and START TRANSACTION
@@ -210,12 +240,18 @@ class PdoPostgresqlDatabase extends PdoDatabase
         $this->execute();
     }
 
+    /**
+     * {@inheritDoc}
+     */
     public function transactionCommit(): void
     {
         $this->setQuery('COMMIT');
         $this->execute();
     }
 
+    /**
+     * {@inheritDoc}
+     */
     public function transactionRollback(): void
     {
         $this->setQuery('ROLLBACK');
@@ -254,6 +290,9 @@ class PdoPostgresqlDatabase extends PdoDatabase
         return $sql;
     }
 
+    /**
+     * {@inheritDoc}
+     */
     public function concatenate(array $values, string $separator = ''): string
     {
         if ($separator) {

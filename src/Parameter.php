@@ -15,12 +15,21 @@ class Parameter
   public int $maxLength = 0;
   public mixed $driverOptions = null;
 
+  /**
+   * @param  string|int  $param  The parameter name (`:name`) or 1-based position
+   * @param  mixed       $value  The value to bind
+   */
   public function __construct(string|int $param, mixed $value)
   {
     $this->param = $param;
     $this->value = $value;
   }
 
+  /**
+   * Set the bind type.
+   *
+   * @param  string|int|ParamType  $dataType  A ParamType, its int value, or its name (`'int'`, `'string'`, …)
+   */
   public function setDataType(string|int|ParamType $dataType): void
   {
     if ($dataType instanceof ParamType) {

@@ -22,6 +22,9 @@ abstract class Query implements QueryInterface
 {
   protected array $bounded = [];
 
+  /**
+   * The SQL text (toString()).
+   */
   public function __toString(): string
   {
     return $this->toString();

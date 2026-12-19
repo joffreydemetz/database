@@ -38,6 +38,16 @@ class PdoSqliteDatabaseTest extends TestCase
         $this->assertTrue($this->db->connected());
     }
 
+    public function testAFileThatCannotBeOpenedFailsWithADatabaseException(): void
+    {
+        $options = $this->getSqliteOptions();
+        $options['dbname'] = __DIR__; // a folder, not a file
+        $db = new PdoSqliteDatabase($options);
+
+        $this->expectException(DatabaseException::class);
+        $db->connect();
+    }
+
     public function testGetVersion(): void
     {
         $version = $this->db->getVersion();

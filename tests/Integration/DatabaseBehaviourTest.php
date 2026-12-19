@@ -2,6 +2,7 @@
 
 namespace JDZ\Database\Tests\Integration;
 
+use JDZ\Database\Contract\QueryInterface;
 use JDZ\Database\Pdo\PdoSqliteDatabase;
 use JDZ\Database\Query\SelectQuery;
 use JDZ\Database\Query\StringQuery;
@@ -214,5 +215,59 @@ class DatabaseBehaviourTest extends TestCase
 
         $this->assertSame(4, $id);
         $this->assertSame(4, $this->scalar('SELECT COUNT(*) FROM #__users'), 'one row inserted, not two');
+    }
+
+    // ------------------------------------------------------- 2.4.0 fixes
+
+    public function testKeyedListsKeepARowWhoseKeyIsNull(): void
+    {
+        $this->db->setQuery('SELECT id, name, email FROM #__users ORDER BY id');
+        $this->assertSame(['ann@example.com' => 'Ann', 'bob@example.com' => 'Bob', '' => 'Cid'], $this->db->loadAssocList('email', 'name'));
+
+        $this->db->setQuery('SELECT id, name, email FROM #__users ORDER BY id');
+        $this->assertSame(['ann@example.com', 'bob@example.com', ''], array_keys($this->db->loadRowList('2')));
+
+        $this->db->setQuery('SELECT id, name, email FROM #__users ORDER BY id');
+        $this->assertSame(['ann@example.com', 'bob@example.com', ''], array_keys($this->db->loadObjectList('email')));
+    }
+
+    public function testRecordExistsQuotesTheTableAndTheSelectedColumn(): void
+    {
+        $this->db->setQuery('CREATE TABLE #__order ("group" INTEGER NOT NULL, name TEXT)');
+        $this->db->execute();
+        $this->db->setQuery('INSERT INTO #__order ("group", name) VALUES (7, \'Ann\')');
+        $this->db->execute();
+
+        $this->assertTrue($this->db->recordExists('#__order', ['name' => 'Ann'], 'group'));
+        $this->assertFalse($this->db->recordExists('#__order', ['name' => 'Bob'], 'group'));
+    }
+
+    public function testTheTablePrefixDefaultsToEmpty(): void
+    {
+        $options = $this->getSqliteOptions();
+        unset($options['tblprefix']);
+
+        $db = new PdoSqliteDatabase($options);
+
+        $this->assertSame('', $db->tablePrefix);
+        $db->disconnect();
+    }
+
+    public function testAnyQueryInterfaceCanBeSet(): void
+    {
+        $query = new class implements QueryInterface {
+            public function __toString(): string { return $this->toString(); }
+            public function toString(): string { return 'SELECT COUNT(*) FROM #__users'; }
+            public function bindParam(string|int $key, mixed $value, string|int $dataType = 'string', int $maxLength = 0, array $driverOptions = []): static { return $this; }
+            public function bindValue(string|int $key, mixed $value, string|int $dataType = 'string'): static { return $this; }
+            public function unbind(string|int|array $key): static { return $this; }
+            public function bindArray(array $data, string $dataType = 'string'): static { return $this; }
+            public function getBounded(): array { return []; }
+        };
+
+        $this->db->setQuery($query);
+
+        $this->assertSame($query, $this->db->getQuery());
+        $this->assertSame(3, $this->db->loadResult());
     }
 }

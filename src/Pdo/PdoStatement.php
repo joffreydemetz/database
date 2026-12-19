@@ -15,11 +15,17 @@ class PdoStatement implements StatementInterface
 {
 	protected \PDOStatement $pdoStatement;
 
+	/**
+	 * @param  \PDOStatement  $pdoStatement  The prepared statement to wrap
+	 */
 	public function __construct(\PDOStatement $pdoStatement)
 	{
 		$this->pdoStatement = $pdoStatement;
 	}
 
+	/**
+	 * {@inheritDoc}
+	 */
 	public function bindParam(string|int $parameter, &$variable, string|int|ParamType $dataType = ParamType::STR, ?int $maxLength = null, ?array $driverOptions = null): bool
 	{
 		$type = $this->convertParameterType($dataType);
@@ -32,6 +38,14 @@ class PdoStatement implements StatementInterface
 		return $this->pdoStatement->bindParam($parameter, $variable, $type, ...$extraParameters);
 	}
 
+	/**
+	 * Bind a value to a parameter.
+	 *
+	 * @param  string|int            $parameter  The parameter name (`:name`) or 1-based position
+	 * @param  mixed                 $value      The value
+	 * @param  string|int|ParamType  $dataType   The bind type
+	 * @return bool  True on success
+	 */
 	public function bindValue(string|int $parameter, mixed $value, string|int|ParamType $dataType = ParamType::STR): bool
 	{
 		$type = $this->convertParameterType($dataType);
@@ -39,16 +53,25 @@ class PdoStatement implements StatementInterface
 		return $this->pdoStatement->bindValue($parameter, $value, $type);
 	}
 
+	/**
+	 * {@inheritDoc}
+	 */
 	public function closeCursor(): void
 	{
 		$this->pdoStatement->closeCursor();
 	}
 
+	/**
+	 * {@inheritDoc}
+	 */
 	public function errorCode(): int
 	{
 		return (int)$this->pdoStatement->errorCode();
 	}
 
+	/**
+	 * {@inheritDoc}
+	 */
 	public function errorInfo(): string
 	{
 		$error = $this->pdoStatement->errorInfo();
@@ -62,16 +85,27 @@ class PdoStatement implements StatementInterface
 		return (string)$sqlState;
 	}
 
+	/**
+	 * The SQL the statement was prepared from.
+	 */
 	public function queryString(): string
 	{
 		return $this->pdoStatement->queryString;
 	}
 
+	/**
+	 * Print the prepared SQL and its bound parameters (\PDOStatement::debugDumpParams()).
+	 *
+	 * @return void
+	 */
 	public function debugDumpParams()
 	{
 		$this->pdoStatement->debugDumpParams();
 	}
 
+	/**
+	 * {@inheritDoc}
+	 */
 	public function execute(?array $parameters = null): bool
 	{
 		try {
@@ -85,6 +119,9 @@ class PdoStatement implements StatementInterface
 		}
 	}
 
+	/**
+	 * {@inheritDoc}
+	 */
 	public function fetch(?int $fetchStyle = null, int $cursorOffset = 0)
 	{
 		if (null === $fetchStyle) {
@@ -94,11 +131,17 @@ class PdoStatement implements StatementInterface
 		return $this->pdoStatement->fetch($fetchStyle, $cursorOffset);
 	}
 
+	/**
+	 * {@inheritDoc}
+	 */
 	public function rowCount(): int
 	{
 		return $this->pdoStatement->rowCount();
 	}
 
+	/**
+	 * {@inheritDoc}
+	 */
 	public function setFetchMode(int $fetchMode, ...$args): void
 	{
 		$this->pdoStatement->setFetchMode($fetchMode, ...$args);
