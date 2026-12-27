@@ -2,7 +2,7 @@
 
 /**
  * Query Builder Example
- * 
+ *
  * This example demonstrates how to build SQL queries using the Query objects:
  * - SelectQuery
  * - InsertQuery
@@ -37,7 +37,7 @@ if (file_exists($dbFile)) {
 $db = DatabaseFactory::create([
     'driver'    => 'sqlite',
     'dbname'    => $dbFile,
-    'tblprefix' => 'app_'
+    'tblprefix' => 'app_',
 ]);
 
 echo "========================================\n";
@@ -100,7 +100,7 @@ $insertQuery
     ->set([
         "name = 'Bob Wilson'",
         "email = 'bob@example.com'",
-        "role = 'user'"
+        "role = 'user'",
     ]);
 
 echo $insertQuery->toString() . "\n";
@@ -268,7 +268,7 @@ $updateQuery
     ->update('app_posts')
     ->set([
         "status = 'archived'",
-        "views = 0"
+        "views = 0",
     ])
     ->where("created_at < '2024-01-01'");
 

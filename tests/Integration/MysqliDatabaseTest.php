@@ -392,7 +392,7 @@ class MysqliDatabaseTest extends TestCase
     {
         $this->db->setQuery((new StringQuery('SELECT :v IS NULL AS isnull'))->bindValue(':v', null, 'null'));
 
-        $this->assertSame('1', (string)$this->db->loadResult());
+        $this->assertSame('1', (string) $this->db->loadResult());
     }
 
     public function testGetTableCreateThrowsOnAMissingTable(): void

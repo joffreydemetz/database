@@ -249,7 +249,7 @@ class PdoSqliteDatabaseTest extends TestCase
 
         $keys = $this->db->getTableKeys('#__users');
 
-        $this->assertSame(['Key_name' => 'PRIMARY', 'Column_name' => 'id', 'Non_unique' => 0], (array)$keys[0], 'the primary key comes first');
+        $this->assertSame(['Key_name' => 'PRIMARY', 'Column_name' => 'id', 'Non_unique' => 0], (array) $keys[0], 'the primary key comes first');
 
         // the order of the other indexes is SQLite's; their columns keep the index order
         $byIndex = [];
@@ -273,7 +273,7 @@ class PdoSqliteDatabaseTest extends TestCase
         $columns = $this->db->getTableColumns('#__users', true);
 
         $this->assertSame(['id', 'name', 'email', 'age', 'created_at'], array_keys($columns));
-        $this->assertSame(['Field' => 'name', 'Type' => 'TEXT', 'Null' => 'NO', 'Default' => null, 'Key' => '', 'Extra' => ''], (array)$columns['name']);
+        $this->assertSame(['Field' => 'name', 'Type' => 'TEXT', 'Null' => 'NO', 'Default' => null, 'Key' => '', 'Extra' => ''], (array) $columns['name']);
         $this->assertSame(['PRI', 'auto_increment'], [$columns['id']->Key, $columns['id']->Extra], 'an INTEGER primary key');
         $this->assertSame('YES', $columns['age']->Null);
         $this->assertObjectNotHasProperty('Extra', $this->db->getTableColumns('#__users')['id'], 'Extra only in the full listing');
@@ -366,7 +366,7 @@ class PdoSqliteDatabaseTest extends TestCase
         $e = $this->assertThrowsExactly(
             DatabaseException::class,
             'SQLSTATE[23000]: Integrity constraint violation: 19 FOREIGN KEY constraint failed',
-            fn() => $this->db->execute()
+            fn() => $this->db->execute(),
         );
 
         $this->assertSame(23000, $e->getCode());
@@ -379,7 +379,7 @@ class PdoSqliteDatabaseTest extends TestCase
         $e = $this->assertThrowsExactly(
             PrepareStatementFailureException::class,
             'SQLSTATE[HY000]: General error: 1 near "SELEC": syntax error',
-            fn() => $this->db->setQuery('SELEC 1')
+            fn() => $this->db->setQuery('SELEC 1'),
         );
 
         $this->assertInstanceOf(\PDOException::class, $e->getPrevious());

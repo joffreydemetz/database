@@ -25,7 +25,7 @@ class ConnectionTest extends TestCase
         if ('' !== $this->tmpDir && is_dir($this->tmpDir)) {
             $items = new \RecursiveIteratorIterator(
                 new \RecursiveDirectoryIterator($this->tmpDir, \FilesystemIterator::SKIP_DOTS),
-                \RecursiveIteratorIterator::CHILD_FIRST
+                \RecursiveIteratorIterator::CHILD_FIRST,
             );
 
             foreach ($items as $item) {
@@ -77,7 +77,7 @@ class ConnectionTest extends TestCase
         $e = $this->assertThrowsExactly(
             DatabaseException::class,
             'Could not connect to PDO: SQLSTATE[HY000] [2019] Unknown character set',
-            fn() => $connection->connect()
+            fn() => $connection->connect(),
         );
 
         $this->assertSame(2019, $e->getCode());
@@ -97,7 +97,7 @@ class ConnectionTest extends TestCase
         $e = $this->assertThrowsExactly(
             DatabaseException::class,
             'Could not connect to PDO: SQLSTATE[08006] [7] invalid port number: "-1"',
-            fn() => $connection->connect()
+            fn() => $connection->connect(),
         );
 
         $this->assertSame(7, $e->getCode());
@@ -168,7 +168,7 @@ class ConnectionTest extends TestCase
             $this->assertThrowsExactly(
                 DatabaseException::class,
                 "Cannot create directory: {$dir}",
-                fn() => new PdoSqliteConnection($dir . DIRECTORY_SEPARATOR . 'app.sqlite')
+                fn() => new PdoSqliteConnection($dir . DIRECTORY_SEPARATOR . 'app.sqlite'),
             );
         } finally {
             restore_error_handler();
@@ -185,7 +185,7 @@ class ConnectionTest extends TestCase
         $e = $this->assertThrowsExactly(
             DatabaseException::class,
             'Could not connect to SQLite: SQLSTATE[HY000] [14] unable to open database file',
-            fn() => $connection->connect()
+            fn() => $connection->connect(),
         );
 
         $this->assertSame(14, $e->getCode());

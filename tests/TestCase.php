@@ -48,12 +48,12 @@ abstract class TestCase extends BaseTestCase
         return [
             'driver'    => 'mysql',
             'host'      => $this->env('JDZ_MYSQL_HOST', '127.0.0.1'),
-            'port'      => (int)$this->env('JDZ_MYSQL_PORT', '3306'),
+            'port'      => (int) $this->env('JDZ_MYSQL_PORT', '3306'),
             'dbname'    => $this->env('JDZ_MYSQL_DATABASE', 'test_jdz_database'),
             'user'      => $this->env('JDZ_MYSQL_USERNAME', 'root'),
             'pass'      => $this->env('JDZ_MYSQL_PASSWORD', 'root'),
             'charset'   => 'utf8mb4',
-            'tblprefix' => 'test_'
+            'tblprefix' => 'test_',
         ];
     }
 
@@ -65,11 +65,11 @@ abstract class TestCase extends BaseTestCase
         return [
             'driver'    => 'pgsql',
             'host'      => $this->env('JDZ_PGSQL_HOST', '127.0.0.1'),
-            'port'      => (int)$this->env('JDZ_PGSQL_PORT', '5432'),
+            'port'      => (int) $this->env('JDZ_PGSQL_PORT', '5432'),
             'dbname'    => $this->env('JDZ_PGSQL_DATABASE', 'test_jdz_database'),
             'user'      => $this->env('JDZ_PGSQL_USERNAME', 'postgres'),
             'pass'      => $this->env('JDZ_PGSQL_PASSWORD', 'password'),
-            'tblprefix' => 'test_'
+            'tblprefix' => 'test_',
         ];
     }
 
@@ -81,7 +81,7 @@ abstract class TestCase extends BaseTestCase
         return [
             'driver'    => 'sqlite',
             'dbname'    => $this->env('JDZ_SQLITE_PATH', ':memory:'),
-            'tblprefix' => 'test_'
+            'tblprefix' => 'test_',
         ];
     }
 
@@ -92,12 +92,12 @@ abstract class TestCase extends BaseTestCase
     {
         return [
             'host'      => $this->env('JDZ_MYSQL_HOST', '127.0.0.1'),
-            'port'      => (int)$this->env('JDZ_MYSQL_PORT', '3306'),
+            'port'      => (int) $this->env('JDZ_MYSQL_PORT', '3306'),
             'dbname'    => $this->env('JDZ_MYSQL_DATABASE', 'test_jdz_database'),
             'user'      => $this->env('JDZ_MYSQL_USERNAME', 'root'),
             'pass'      => $this->env('JDZ_MYSQL_PASSWORD', 'root'),
             'charset'   => 'utf8mb4',
-            'tblprefix' => 'test_'
+            'tblprefix' => 'test_',
         ];
     }
 

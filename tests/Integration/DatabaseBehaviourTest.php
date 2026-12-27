@@ -256,13 +256,34 @@ class DatabaseBehaviourTest extends TestCase
     public function testAnyQueryInterfaceCanBeSet(): void
     {
         $query = new class implements QueryInterface {
-            public function __toString(): string { return $this->toString(); }
-            public function toString(): string { return 'SELECT COUNT(*) FROM #__users'; }
-            public function bindParam(string|int $key, mixed $value, string|int $dataType = 'string', int $maxLength = 0, array $driverOptions = []): static { return $this; }
-            public function bindValue(string|int $key, mixed $value, string|int $dataType = 'string'): static { return $this; }
-            public function unbind(string|int|array $key): static { return $this; }
-            public function bindArray(array $data, string $dataType = 'string'): static { return $this; }
-            public function getBounded(): array { return []; }
+            public function __toString(): string
+            {
+                return $this->toString();
+            }
+            public function toString(): string
+            {
+                return 'SELECT COUNT(*) FROM #__users';
+            }
+            public function bindParam(string|int $key, mixed $value, string|int $dataType = 'string', int $maxLength = 0, array $driverOptions = []): static
+            {
+                return $this;
+            }
+            public function bindValue(string|int $key, mixed $value, string|int $dataType = 'string'): static
+            {
+                return $this;
+            }
+            public function unbind(string|int|array $key): static
+            {
+                return $this;
+            }
+            public function bindArray(array $data, string $dataType = 'string'): static
+            {
+                return $this;
+            }
+            public function getBounded(): array
+            {
+                return [];
+            }
         };
 
         $this->db->setQuery($query);

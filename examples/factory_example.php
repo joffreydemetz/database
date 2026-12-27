@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 require_once __DIR__ . '/bootstrap.php';
@@ -87,18 +88,18 @@ $connections = [
     'main' => DatabaseFactory::create([
         'driver' => 'sqlite',
         'dbname' => ':memory:',
-        'tblprefix' => 'main_'
+        'tblprefix' => 'main_',
     ]),
     'analytics' => DatabaseFactory::create([
         'driver' => 'sqlite',
         'dbname' => ':memory:',
-        'tblprefix' => 'analytics_'
+        'tblprefix' => 'analytics_',
     ]),
     'cache' => DatabaseFactory::create([
         'driver' => 'sqlite',
         'dbname' => ':memory:',
-        'tblprefix' => 'cache_'
-    ])
+        'tblprefix' => 'cache_',
+    ]),
 ];
 
 echo "Created 3 separate database connections:\n";

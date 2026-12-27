@@ -16,7 +16,7 @@ use JDZ\Database\Query\LimitClause;
 
 /**
  * SELECT Query Builder
- * 
+ *
  * Builds SELECT queries with support for:
  * - Column selection
  * - FROM clause
@@ -30,7 +30,10 @@ use JDZ\Database\Query\LimitClause;
  */
 class SelectQuery extends Query implements WhereQueryInterface
 {
-    use WhereClause, JoinClause, OrderClause, LimitClause;
+    use WhereClause;
+    use JoinClause;
+    use OrderClause;
+    use LimitClause;
 
     protected array $select = [];
     protected array $from = [];

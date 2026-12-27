@@ -17,19 +17,19 @@ use JDZ\Database\Exception\DatabaseException;
  */
 interface ConnectionInterface
 {
-  /**
-   * Establish a connection to the database
-   *
-   * @param   array  $attrs  Driver-specific connection attributes
-   * @return  mixed  The underlying connection resource (PDO or mysqli)
-   * @throws  DatabaseException  If connection fails
-   */
-  public function connect(array $attrs = []);
+    /**
+     * Establish a connection to the database
+     *
+     * @param   array  $attrs  Driver-specific connection attributes
+     * @return  mixed  The underlying connection resource (PDO or mysqli)
+     * @throws  DatabaseException  If connection fails
+     */
+    public function connect(array $attrs = []);
 
-  /**
-   * Check if the database driver is available
-   *
-   * @throws  DatabaseException  If driver is not available
-   */
-  public function checkIfDriverAvailable();
+    /**
+     * Check if the database driver is available
+     *
+     * @throws  DatabaseException  If driver is not available
+     */
+    public function checkIfDriverAvailable();
 }

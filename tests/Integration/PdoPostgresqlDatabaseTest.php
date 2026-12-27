@@ -44,16 +44,16 @@ class PdoPostgresqlDatabaseTest extends TestCase
     public function testConnection(): void
     {
         $this->assertFalse($this->db->connected());
-        
+
         $this->db->connect();
-        
+
         $this->assertTrue($this->db->connected());
     }
 
     public function testGetVersion(): void
     {
         $version = $this->db->getVersion();
-        
+
         $this->assertIsString($version);
         $this->assertNotEmpty($version);
         $this->assertStringContainsString('PostgreSQL', $version);
@@ -62,7 +62,7 @@ class PdoPostgresqlDatabaseTest extends TestCase
     public function testGetCollation(): void
     {
         $collation = $this->db->getCollation();
-        
+
         $this->assertIsString($collation);
         $this->assertNotEmpty($collation);
     }
@@ -70,7 +70,7 @@ class PdoPostgresqlDatabaseTest extends TestCase
     public function testGetDatabaseName(): void
     {
         $dbName = $this->db->getDatabaseName();
-        
+
         $this->assertIsString($dbName);
         $this->assertEquals($this->getPostgresqlOptions()['dbname'], $dbName);
     }
@@ -183,7 +183,7 @@ class PdoPostgresqlDatabaseTest extends TestCase
     public function testQuoteName(): void
     {
         $quoted = $this->db->quoteName('table_name');
-        
+
         // PostgreSQL uses double quotes
         $this->assertEquals('"table_name"', $quoted);
     }
@@ -200,7 +200,7 @@ class PdoPostgresqlDatabaseTest extends TestCase
     public function testEscape(): void
     {
         $escaped = $this->db->escape("Test's value");
-        
+
         $this->assertIsString($escaped);
         $this->assertStringContainsString("''", $escaped);
     }

@@ -21,18 +21,18 @@ use JDZ\Database\Query\DeleteQuery;
 
 /**
  * Database Factory
- * 
+ *
  * Factory class for creating database driver instances based on configuration
  */
 class DatabaseFactory
 {
     /**
      * Create a database driver instance
-     * 
+     *
      * @param   array   $options  Database configuration options
      * @return  DatabaseInterface  Database driver instance
      * @throws  DatabaseException  If driver is invalid or not supported
-     * 
+     *
      * Configuration options:
      * - driver: 'mysql', 'mysqli', 'mariadb', 'pgsql', 'postgresql', 'sqlite'
      * - host: Database host (not used for SQLite)
@@ -79,18 +79,18 @@ class DatabaseFactory
             'mysql'             => new PdoDatabase($options),
             'pgsql', 'postgresql', 'postgres' => new PdoPostgresqlDatabase($options),
             'sqlite', 'sqlite3' => new PdoSqliteDatabase($options),
-            default => throw new DatabaseException("Unsupported database driver: {$driver}")
+            default => throw new DatabaseException("Unsupported database driver: {$driver}"),
         };
     }
 
     /**
      * Create a database driver from a DSN string
-     * 
+     *
      * @param   string  $dsn      DSN string (e.g., 'mysql://user:pass@host/dbname')
      * @param   array   $options  Additional options (table prefix, etc.)
      * @return  DatabaseInterface  Database driver instance
      * @throws  DatabaseException  If DSN is invalid
-     * 
+     *
      * DSN format: driver://user:pass@host:port/dbname
      * Examples:
      * - mysql://root:password@localhost/mydb
@@ -107,7 +107,7 @@ class DatabaseFactory
 
     /**
      * Get a list of available database drivers
-     * 
+     *
      * @return  array  List of available driver names
      */
     public static function getAvailableDrivers(): array
@@ -143,7 +143,7 @@ class DatabaseFactory
 
     /**
      * Check if a specific driver is available
-     * 
+     *
      * @param   string  $driver  Driver name
      * @return  bool    True if driver is available
      */
@@ -262,7 +262,7 @@ class DatabaseFactory
         ];
 
         if (isset($parts['port'])) {
-            $config['port'] = (int)$parts['port'];
+            $config['port'] = (int) $parts['port'];
         }
 
         // Parse query string for additional options

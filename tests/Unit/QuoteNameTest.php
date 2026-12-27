@@ -57,7 +57,7 @@ class QuoteNameTest extends TestCase
         $this->assertSame($q . 'a' . $q . $q . 'b' . $q, $db->quoteName('a' . $q . 'b'));
         $this->assertSame(
             $q . 'id' . $q . $q . ' FROM x; --' . $q . ' AS ' . $q . 'y' . $q . $q . $q,
-            $db->quoteName('id' . $q . ' FROM x; --', 'y' . $q)
+            $db->quoteName('id' . $q . ' FROM x; --', 'y' . $q),
         );
     }
 }

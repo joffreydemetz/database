@@ -12,7 +12,7 @@ use JDZ\Database\Pdo\PdoDatabase;
 
 /**
  * PostgreSQL Database Driver (PDO)
- * 
+ *
  * Supports PostgreSQL-specific features via PDO pgsql driver
  */
 class PdoPostgresqlDatabase extends PdoDatabase
@@ -44,7 +44,7 @@ class PdoPostgresqlDatabase extends PdoDatabase
         // pg_escape_string() semantics under standard_conforming_strings = on
         // (the default since 9.1): the quote is doubled, a backslash is a plain
         // character (2.3.0 — it used to be doubled, which broke every backslash)
-        $text = str_replace("'", "''", (string)$text);
+        $text = str_replace("'", "''", (string) $text);
 
         if ($extra) {
             $text = \addcslashes($text, '%_');
@@ -61,17 +61,17 @@ class PdoPostgresqlDatabase extends PdoDatabase
     public function getVersion(): string
     {
         $this->setQuery('SELECT VERSION()');
-        return (string)$this->loadResult();
+        return (string) $this->loadResult();
     }
 
     /**
      * {@inheritDoc}
      */
-    public function getCollation(): string|null
+    public function getCollation(): ?string
     {
         $this->setQuery("SELECT datcollate FROM pg_database WHERE datname = current_database()");
         $result = $this->loadResult();
-        return $result ? (string)$result : null;
+        return $result ? (string) $result : null;
     }
 
     /**
@@ -80,7 +80,7 @@ class PdoPostgresqlDatabase extends PdoDatabase
     public function getDatabaseName(): string
     {
         $this->setQuery('SELECT current_database()');
-        return (string)$this->loadResult();
+        return (string) $this->loadResult();
     }
 
     // Table Query Methods
@@ -260,7 +260,7 @@ class PdoPostgresqlDatabase extends PdoDatabase
 
     /**
      * Get the last insert ID using PostgreSQL's RETURNING or currval
-     * 
+     *
      * Note: For PostgreSQL, it's better to use RETURNING clause in INSERT queries
      */
     public function insertid(): int
@@ -271,7 +271,7 @@ class PdoPostgresqlDatabase extends PdoDatabase
         // This assumes the sequence name follows PostgreSQL convention
         // Better approach is to use RETURNING id in the INSERT query
         try {
-            return (int)$this->sqlConn->lastInsertId();
+            return (int) $this->sqlConn->lastInsertId();
         } catch (\PDOException $e) {
             return 0;
         }

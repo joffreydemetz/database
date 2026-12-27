@@ -12,7 +12,7 @@ use JDZ\Database\Pdo\PdoDatabase;
 
 /**
  * SQLite Database Driver (PDO)
- * 
+ *
  * Supports SQLite-specific features via PDO sqlite driver
  */
 class PdoSqliteDatabase extends PdoDatabase
@@ -50,7 +50,7 @@ class PdoSqliteDatabase extends PdoDatabase
             $this->connection = new PdoSqliteConnection(
                 $this->options['dbname'],  // File path for SQLite
                 $this->options['user'] ?? '',
-                $this->options['pass'] ?? ''
+                $this->options['pass'] ?? '',
             );
 
             $this->connection->driver = 'sqlite';
@@ -68,7 +68,7 @@ class PdoSqliteDatabase extends PdoDatabase
     public function escape(string $text, bool $extra = false): string
     {
         // SQLite uses '' for escaping single quotes
-        $text = str_replace("'", "''", (string)$text);
+        $text = str_replace("'", "''", (string) $text);
 
         if ($extra) {
             $text = \addcslashes($text, '%_');
@@ -85,13 +85,13 @@ class PdoSqliteDatabase extends PdoDatabase
     public function getVersion(): string
     {
         $this->setQuery('SELECT sqlite_version()');
-        return (string)$this->loadResult();
+        return (string) $this->loadResult();
     }
 
     /**
      * {@inheritDoc}
      */
-    public function getCollation(): string|null
+    public function getCollation(): ?string
     {
         // SQLite doesn't have traditional collations like MySQL
         // Default is BINARY
@@ -140,7 +140,7 @@ class PdoSqliteDatabase extends PdoDatabase
         if ($fields) {
             foreach ($fields as $field) {
                 // Convert SQLite PRAGMA output to MySQL-like format
-                $obj = (object)[
+                $obj = (object) [
                     'Field' => $field->name,
                     'Type' => $field->type,
                     'Null' => $field->notnull ? 'NO' : 'YES',
@@ -175,7 +175,7 @@ class PdoSqliteDatabase extends PdoDatabase
         if ($columns) {
             foreach ($columns as $col) {
                 if ($col->pk) {
-                    $keys[] = (object)[
+                    $keys[] = (object) [
                         'Key_name' => 'PRIMARY',
                         'Column_name' => $col->name,
                         'Non_unique' => 0,
@@ -195,7 +195,7 @@ class PdoSqliteDatabase extends PdoDatabase
 
                 if ($indexCols) {
                     foreach ($indexCols as $col) {
-                        $keys[] = (object)[
+                        $keys[] = (object) [
                             'Key_name' => $index->name,
                             'Column_name' => $col->name,
                             'Non_unique' => $index->unique ? 0 : 1,
@@ -227,7 +227,7 @@ class PdoSqliteDatabase extends PdoDatabase
                 SELECT sql 
                 FROM sqlite_master 
                 WHERE type = 'table' 
-                AND name = " . $this->quote($table)
+                AND name = " . $this->quote($table),
             );
             $sql = $this->loadResult();
             if ($sql) {
@@ -336,7 +336,7 @@ class PdoSqliteDatabase extends PdoDatabase
     public function insertid(): int
     {
         $this->connect();
-        return (int)$this->sqlConn->lastInsertId();
+        return (int) $this->sqlConn->lastInsertId();
     }
 
     /**

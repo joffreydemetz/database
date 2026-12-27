@@ -11,7 +11,7 @@ use JDZ\Database\Query\Query;
 
 /**
  * INSERT Query Builder
- * 
+ *
  * Builds INSERT queries with support for:
  * - INSERT INTO table
  * - Column specification

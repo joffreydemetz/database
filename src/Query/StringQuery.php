@@ -11,7 +11,7 @@ use JDZ\Database\Query\Query;
 
 /**
  * String Query
- * 
+ *
  * Holds a raw SQL query string
  * Allows for using custom SQL while maintaining the Query interface
  */
@@ -29,7 +29,7 @@ class StringQuery extends Query
 
     /**
      * Convert the query to a SQL string
-     * 
+     *
      * @return string The SQL query string
      */
     public function toString(): string
@@ -39,7 +39,7 @@ class StringQuery extends Query
 
     /**
      * Set the query string
-     * 
+     *
      * @param string $query The SQL query string
      * @return static
      */

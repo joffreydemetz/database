@@ -30,6 +30,6 @@ abstract class QueryTestCase extends TestCase
         $query = $build();
 
         $this->assertSame($expected, $query->toString());
-        $this->assertSame($expected, (string)$query);
+        $this->assertSame($expected, (string) $query);
     }
 }

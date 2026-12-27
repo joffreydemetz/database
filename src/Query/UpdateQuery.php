@@ -27,7 +27,10 @@ use JDZ\Database\Query\LimitClause;
  */
 class UpdateQuery extends Query implements WhereQueryInterface
 {
-    use WhereClause, JoinClause, OrderClause, LimitClause;
+    use WhereClause;
+    use JoinClause;
+    use OrderClause;
+    use LimitClause;
 
     protected array $tables = [];
     protected bool $ignore = false;
@@ -59,7 +62,7 @@ class UpdateQuery extends Query implements WhereQueryInterface
 
     /**
      * Set the table(s) to update
-     * 
+     *
      * @param array|string $tables Single table name or array of table names (for UPDATE with JOIN)
      * @param bool $ignore Whether to use UPDATE IGNORE
      */

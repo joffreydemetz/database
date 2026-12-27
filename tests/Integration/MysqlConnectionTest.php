@@ -147,7 +147,7 @@ class MysqlConnectionTest extends TestCase
             rawurlencode($this->options['pass']),
             $this->options['host'],
             $this->options['port'],
-            $this->options['dbname']
+            $this->options['dbname'],
         );
 
         $db = DatabaseFactory::createFromDsn($dsn, $options);

@@ -12,7 +12,7 @@ use JDZ\Database\Exception\DatabaseException;
 
 /**
  * SQLite PDO Connection
- * 
+ *
  * SQLite uses file-based databases, so connection is different from MySQL/PostgreSQL
  */
 class PdoSqliteConnection extends Connection
@@ -26,7 +26,7 @@ class PdoSqliteConnection extends Connection
 
     /**
      * Constructor for SQLite connection
-     * 
+     *
      * @param   string  $dbPath  Path to SQLite database file (or ':memory:' for in-memory)
      * @param   string  $user    Not used for SQLite (kept for interface compatibility)
      * @param   string  $pass    Not used for SQLite (kept for interface compatibility)
@@ -71,7 +71,7 @@ class PdoSqliteConnection extends Connection
             $this->connection = new \PDO($dsn, null, null, $attrs);
             $this->connection->setAttribute(\PDO::ATTR_ERRMODE, \PDO::ERRMODE_EXCEPTION);
         } catch (\PDOException $e) {
-            throw new DatabaseException('Could not connect to SQLite: ' . $e->getMessage(), (int)$e->getCode(), $e);
+            throw new DatabaseException('Could not connect to SQLite: ' . $e->getMessage(), (int) $e->getCode(), $e);
         }
 
         return $this->connection;

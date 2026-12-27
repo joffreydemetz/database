@@ -14,33 +14,33 @@ namespace JDZ\Database;
  */
 enum FetchMode: int
 {
-	/**
-	 * @see    \PDO::FETCH_ASSOC
-	 */
-	case ASSOCIATIVE = 2;
+    /**
+     * @see    \PDO::FETCH_ASSOC
+     */
+    case ASSOCIATIVE = 2;
 
-	/**
-	 * @see    \PDO::FETCH_NUM
-	 */
-	case NUMERIC = 3;
+    /**
+     * @see    \PDO::FETCH_NUM
+     */
+    case NUMERIC = 3;
 
-	/**
-	 * @see    \PDO::FETCH_BOTH
-	 */
-	case MIXED = 4;
+    /**
+     * @see    \PDO::FETCH_BOTH
+     */
+    case MIXED = 4;
 
-	/**
-	 * @see    \PDO::FETCH_OBJ
-	 */
-	case STANDARD_OBJECT = 5;
+    /**
+     * @see    \PDO::FETCH_OBJ
+     */
+    case STANDARD_OBJECT = 5;
 
-	/**
-	 * @see    \PDO::FETCH_COLUMN
-	 */
-	case COLUMN = 7;
+    /**
+     * @see    \PDO::FETCH_COLUMN
+     */
+    case COLUMN = 7;
 
-	/**
-	 * @see    \PDO::FETCH_CLASS
-	 */
-	case CUSTOM_OBJECT = 8;
+    /**
+     * @see    \PDO::FETCH_CLASS
+     */
+    case CUSTOM_OBJECT = 8;
 }

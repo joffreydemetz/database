@@ -26,7 +26,10 @@ use JDZ\Database\Query\LimitClause;
  */
 class DeleteQuery extends Query implements WhereQueryInterface
 {
-    use WhereClause, JoinClause, OrderClause, LimitClause;
+    use WhereClause;
+    use JoinClause;
+    use OrderClause;
+    use LimitClause;
 
     protected array $from = [];
 

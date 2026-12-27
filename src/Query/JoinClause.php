@@ -9,7 +9,7 @@ namespace JDZ\Database\Query;
 
 /**
  * JOIN clause trait
- * 
+ *
  * Provides JOIN functionality for queries
  */
 trait JoinClause
@@ -23,7 +23,7 @@ trait JoinClause
     {
         $this->join[] = [
             'type' => strtoupper($type),
-            'condition' => $condition
+            'condition' => $condition,
         ];
         return $this;
     }
@@ -62,7 +62,7 @@ trait JoinClause
 
     /**
      * Build JOIN clauses
-     * 
+     *
      * @return string The JOIN SQL clauses
      */
     protected function buildJoinClause(): string

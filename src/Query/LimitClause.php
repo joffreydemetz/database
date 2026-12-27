@@ -9,7 +9,7 @@ namespace JDZ\Database\Query;
 
 /**
  * LIMIT/OFFSET clause trait
- * 
+ *
  * Provides LIMIT and OFFSET functionality for queries
  */
 trait LimitClause
@@ -19,7 +19,7 @@ trait LimitClause
 
     /**
      * Set query limit and offset
-     * 
+     *
      * @param int $limit Maximum number of rows to return
      * @param int $offset Number of rows to skip
      * @return static
@@ -33,7 +33,7 @@ trait LimitClause
 
     /**
      * Build the LIMIT and OFFSET clause
-     * 
+     *
      * @return string The LIMIT/OFFSET SQL clause
      */
     protected function buildLimitClause(): string

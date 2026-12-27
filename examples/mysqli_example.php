@@ -27,8 +27,8 @@ try {
         'sqlModes'  => [
             'STRICT_TRANS_TABLES',
             'ERROR_FOR_DIVISION_BY_ZERO',
-            'NO_ENGINE_SUBSTITUTION'
-        ]
+            'NO_ENGINE_SUBSTITUTION',
+        ],
     ]);
     // Test connection
     $db->connect();

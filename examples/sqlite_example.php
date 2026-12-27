@@ -20,7 +20,7 @@ try {
     $db = DatabaseFactory::create([
         'driver'    => 'sqlite',
         'dbname'    => $dbFile,
-        'tblprefix' => 'app_'
+        'tblprefix' => 'app_',
     ]);
     echo "✓ Created SQLite database instance\n";
     echo "\n";

@@ -2,9 +2,9 @@
 
 /**
  * MySQL Example - Using String Queries
- * 
+ *
  * This example demonstrates basic database operations with MySQL using string queries.
- * For comprehensive Query Builder examples (SelectQuery, InsertQuery, etc.), 
+ * For comprehensive Query Builder examples (SelectQuery, InsertQuery, etc.),
  * see query_builder_example.php
  */
 
@@ -32,7 +32,7 @@ try {
         'pass'      => getenv('JDZ_MYSQL_PASS') ?: 'password',
         'port'      => getenv('JDZ_MYSQL_PORT') ?: 3306,
         'charset'   => 'utf8mb4',
-        'tblprefix' => 'app_'
+        'tblprefix' => 'app_',
     ]);
 
     // Test connection

@@ -2,9 +2,9 @@
 
 /**
  * PostgreSQL Example - Using String Queries
- * 
+ *
  * This example demonstrates basic database operations with PostgreSQL using string queries.
- * For comprehensive Query Builder examples (SelectQuery, InsertQuery, etc.), 
+ * For comprehensive Query Builder examples (SelectQuery, InsertQuery, etc.),
  * see query_builder_example.php
  */
 
@@ -31,7 +31,7 @@ try {
         'pass'      => getenv('JDZ_PGSQL_PASS') ?: 'password',
         'port'      => getenv('JDZ_PGSQL_PORT') ?: 5432,
         'charset'   => 'utf8',
-        'tblprefix' => 'app_'
+        'tblprefix' => 'app_',
     ]);
 
     // Test connection

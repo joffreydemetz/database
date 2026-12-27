@@ -11,7 +11,7 @@ use JDZ\Database\Exception\QueryException;
 
 /**
  * WHERE clause trait
- * 
+ *
  * Provides WHERE clause functionality for queries
  */
 trait WhereClause
@@ -47,7 +47,7 @@ trait WhereClause
 
     /**
      * Build the WHERE clause
-     * 
+     *
      * @return string The WHERE SQL clause
      */
     protected function buildWhereClause(): string

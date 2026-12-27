@@ -9,7 +9,7 @@ namespace JDZ\Database\Query;
 
 /**
  * ORDER BY clause trait
- * 
+ *
  * Provides ORDER BY functionality for queries
  */
 trait OrderClause
@@ -18,7 +18,7 @@ trait OrderClause
 
     /**
      * Add ORDER BY columns
-     * 
+     *
      * @param array|string $columns Column(s) to order by (e.g., 'name ASC', ['name ASC', 'id DESC'])
      * @return static
      */
@@ -30,7 +30,7 @@ trait OrderClause
 
     /**
      * Build the ORDER BY clause
-     * 
+     *
      * @return string The ORDER BY SQL clause
      */
     protected function buildOrderClause(): string

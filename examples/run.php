@@ -2,7 +2,7 @@
 
 /**
  * Example Runner - Executes all database examples
- * 
+ *
  * This script runs through all available database examples to demonstrate
  * the JDZ Database library capabilities across different drivers.
  */
@@ -31,7 +31,7 @@ foreach ($examples as $file => $description) {
             'description' => $description,
             'status' => 'SKIP',
             'message' => 'File not found',
-            'time' => 0
+            'time' => 0,
         ];
         continue;
     }
@@ -63,7 +63,7 @@ foreach ($examples as $file => $description) {
             'description' => $description,
             'status' => 'SUCCESS',
             'message' => 'Completed successfully',
-            'time' => $executionTime
+            'time' => $executionTime,
         ];
 
         $totalTime += $executionTime;
@@ -82,7 +82,7 @@ foreach ($examples as $file => $description) {
             'description' => $description,
             'status' => 'ERROR',
             'message' => $e->getMessage(),
-            'time' => $executionTime
+            'time' => $executionTime,
         ];
 
         $totalTime += $executionTime;
@@ -107,14 +107,14 @@ foreach ($results as $result) {
         'SUCCESS' => '✓',
         'ERROR' => '✗',
         'SKIP' => '○',
-        default => '?'
+        default => '?',
     };
 
     $color = match ($status) {
         'SUCCESS' => "\033[32m", // Green
         'ERROR' => "\033[31m",   // Red
         'SKIP' => "\033[33m",    // Yellow
-        default => "\033[0m"     // Reset
+        default => "\033[0m",     // Reset
     };
 
     $reset = "\033[0m";
@@ -126,12 +126,16 @@ foreach ($results as $result) {
         $reset,
         substr($result['file'], 0, 25),
         substr($result['message'], 0, 35),
-        number_format($result['time'], 2)
+        number_format($result['time'], 2),
     );
 
-    if ($status === 'SUCCESS') $successCount++;
-    elseif ($status === 'ERROR') $errorCount++;
-    elseif ($status === 'SKIP') $skipCount++;
+    if ($status === 'SUCCESS') {
+        $successCount++;
+    } elseif ($status === 'ERROR') {
+        $errorCount++;
+    } elseif ($status === 'SKIP') {
+        $skipCount++;
+    }
 }
 
 echo "│\n";
@@ -142,7 +146,7 @@ echo sprintf(
     $successCount,
     $errorCount,
     $skipCount,
-    $totalTime
+    $totalTime,
 );
 echo "│───────────────────────────────────────────────\n";
 

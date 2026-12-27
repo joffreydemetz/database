@@ -19,706 +19,706 @@ use JDZ\Database\Query\SelectQuery;
 
 abstract class Database implements DatabaseInterface
 {
-  public string $tablePrefix;
-  public string $nullDate;
-  public string $nameQuote;
-  public string $dateFormat = 'Y-m-d H:i:s';
-  public string $lastQueryStr = '';
+    public string $tablePrefix;
+    public string $nullDate;
+    public string $nameQuote;
+    public string $dateFormat = 'Y-m-d H:i:s';
+    public string $lastQueryStr = '';
 
-  protected ?ConnectionInterface $connection;
-  protected ?StatementInterface $statement = null;
+    protected ?ConnectionInterface $connection;
+    protected ?StatementInterface $statement = null;
 
-  protected array $options;
-  protected mixed $sqlConn;
+    protected array $options;
+    protected mixed $sqlConn;
 
-  protected ?QueryInterface $query = null;
+    protected ?QueryInterface $query = null;
 
-  /**
-   * @deprecated since 2.4.0, removed in 3.0.0: never read (LIMIT and OFFSET belong to the query)
-   */
-  protected int $limit = 0;
+    /**
+     * @deprecated since 2.4.0, removed in 3.0.0: never read (LIMIT and OFFSET belong to the query)
+     */
+    protected int $limit = 0;
 
-  /**
-   * @deprecated since 2.4.0, removed in 3.0.0: never read (LIMIT and OFFSET belong to the query)
-   */
-  protected int $offset = 0;
+    /**
+     * @deprecated since 2.4.0, removed in 3.0.0: never read (LIMIT and OFFSET belong to the query)
+     */
+    protected int $offset = 0;
 
-  protected bool $executed = false;
-  protected int $count = 0;
-  protected bool $reconnecting = false;
+    protected bool $executed = false;
+    protected int $count = 0;
+    protected bool $reconnecting = false;
 
-  /**
-   * @deprecated since 2.4.0, removed in 3.0.0: never read (errors are thrown as DatabaseException)
-   */
-  protected int $errorNum = 0;
+    /**
+     * @deprecated since 2.4.0, removed in 3.0.0: never read (errors are thrown as DatabaseException)
+     */
+    protected int $errorNum = 0;
 
-  /**
-   * @deprecated since 2.4.0, removed in 3.0.0: never read (errors are thrown as DatabaseException)
-   */
-  protected string $errorMsg;
+    /**
+     * @deprecated since 2.4.0, removed in 3.0.0: never read (errors are thrown as DatabaseException)
+     */
+    protected string $errorMsg;
 
-  /**
-   * Named constructor: build this driver from a Doctrine-style DSN string.
-   * Explicit $options override values parsed from the DSN.
-   * Call on a concrete driver class (or a subclass facade) — returns static.
-   */
-  public static function createFromDsn(string $dsn, array $options = []): static
-  {
-    $config = array_merge(DatabaseFactory::parseDsn($dsn), $options);
-    $config['tblprefix'] = $config['tblprefix'] ?? '';
+    /**
+     * Named constructor: build this driver from a Doctrine-style DSN string.
+     * Explicit $options override values parsed from the DSN.
+     * Call on a concrete driver class (or a subclass facade) — returns static.
+     */
+    public static function createFromDsn(string $dsn, array $options = []): static
+    {
+        $config = array_merge(DatabaseFactory::parseDsn($dsn), $options);
+        $config['tblprefix'] = $config['tblprefix'] ?? '';
 
-    if (empty($config['charset'])) {
-      $config['charset'] = \in_array($config['driver'] ?? '', ['mysql', 'mysqli', 'mariadb']) ? 'utf8mb4' : 'utf8';
+        if (empty($config['charset'])) {
+            $config['charset'] = \in_array($config['driver'] ?? '', ['mysql', 'mysqli', 'mariadb']) ? 'utf8mb4' : 'utf8';
+        }
+
+        return new static($config);
     }
 
-    return new static($config);
-  }
+    /**
+     * Build the driver from its options. Nothing connects until the first query.
+     *
+     * @param  array  $options  Driver options (see the README): `tblprefix` (default ''), `sqlModes`,
+     *                          `driverOptions`, and the connection keys of the driver
+     */
+    public function __construct(array $options)
+    {
+        $this->tablePrefix = $options['tblprefix'] ?? '';
+        unset($options['tblprefix']);
 
-  /**
-   * Build the driver from its options. Nothing connects until the first query.
-   *
-   * @param  array  $options  Driver options (see the README): `tblprefix` (default ''), `sqlModes`,
-   *                          `driverOptions`, and the connection keys of the driver
-   */
-  public function __construct(array $options)
-  {
-    $this->tablePrefix = $options['tblprefix'] ?? '';
-    unset($options['tblprefix']);
+        $options['sqlModes'] = $options['sqlModes'] ?? [];
+        $options['driverOptions'] = $options['driverOptions'] ?? [];
 
-    $options['sqlModes'] = $options['sqlModes'] ?? [];
-    $options['driverOptions'] = $options['driverOptions'] ?? [];
+        $this->options = $options;
 
-    $this->options = $options;
-
-    $this->sqlConn = null;
-    $this->connection = null;
-  }
-
-  /**
-   * Drop the connection handle.
-   */
-  public function __destruct()
-  {
-    $this->disconnect();
-  }
-
-  /**
-   * {@inheritDoc}
-   */
-  public function disconnect()
-  {
-    $this->sqlConn = null;
-    $this->connection = null;
-  }
-
-  /**
-   * {@inheritDoc}
-   */
-  public function execute()
-  {
-    $this->connect();
-
-    $this->count++;
-
-    $bounded = $this->query->getBounded();
-
-    $this->executed = false;
-
-    foreach ($bounded as $obj) {
-      $this->statement->bindParam($obj->param, $obj->value, $obj->dataType);
+        $this->sqlConn = null;
+        $this->connection = null;
     }
 
-    try {
-      $sql = $this->replacePrefix((string)$this->query);
-      $this->lastQueryStr = $sql;
+    /**
+     * Drop the connection handle.
+     */
+    public function __destruct()
+    {
+        $this->disconnect();
+    }
 
-      $this->executed = $this->statement->execute();
-    } catch (ExecutionFailureException $e) {
-      // the server dropped the connection (wait_timeout, restart, KILL): drop the
-      // dead handle, reconnect, prepare the query again and run it once more
-      if (false === $this->reconnecting && false === $this->connected()) {
-        $this->reconnecting = true;
-        // connect() may run queries of its own (MySQLi sets the sql_mode)
-        $query = $this->query;
+    /**
+     * {@inheritDoc}
+     */
+    public function disconnect()
+    {
+        $this->sqlConn = null;
+        $this->connection = null;
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    public function execute()
+    {
+        $this->connect();
+
+        $this->count++;
+
+        $bounded = $this->query->getBounded();
+
+        $this->executed = false;
+
+        foreach ($bounded as $obj) {
+            $this->statement->bindParam($obj->param, $obj->value, $obj->dataType);
+        }
 
         try {
-          $this->disconnect();
-          $this->connect();
-          $this->setQuery($query);
-          $this->execute();
-        } catch (DatabaseException $e2) {
-          throw new DatabaseException($e->getMessage(), $e->getCode(), $e);
-        } finally {
-          $this->reconnecting = false;
+            $sql = $this->replacePrefix((string) $this->query);
+            $this->lastQueryStr = $sql;
+
+            $this->executed = $this->statement->execute();
+        } catch (ExecutionFailureException $e) {
+            // the server dropped the connection (wait_timeout, restart, KILL): drop the
+            // dead handle, reconnect, prepare the query again and run it once more
+            if (false === $this->reconnecting && false === $this->connected()) {
+                $this->reconnecting = true;
+                // connect() may run queries of its own (MySQLi sets the sql_mode)
+                $query = $this->query;
+
+                try {
+                    $this->disconnect();
+                    $this->connect();
+                    $this->setQuery($query);
+                    $this->execute();
+                } catch (DatabaseException $e2) {
+                    throw new DatabaseException($e->getMessage(), $e->getCode(), $e);
+                } finally {
+                    $this->reconnecting = false;
+                }
+
+                return;
+            }
+
+            throw new DatabaseException($e->getMessage(), $e->getCode(), $e);
+        }
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    public function getQuery(): ?QueryInterface
+    {
+        return $this->query;
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    public function setQuery(QueryInterface|string $query): QueryInterface
+    {
+        $this->connect();
+        $this->freeResult();
+
+        if (\is_string($query)) {
+            $sQuery = new StringQuery();
+            $sQuery->setQuery($query);
+            $query = $sQuery;
         }
 
-        return;
-      }
+        $this->query = $query;
 
-      throw new DatabaseException($e->getMessage(), $e->getCode(), $e);
-    }
-  }
+        $sql = $this->replacePrefix((string) $this->query);
 
-  /**
-   * {@inheritDoc}
-   */
-  public function getQuery(): ?QueryInterface
-  {
-    return $this->query;
-  }
+        $this->statement = $this->prepareStatement($sql);
 
-  /**
-   * {@inheritDoc}
-   */
-  public function setQuery(QueryInterface|string $query): QueryInterface
-  {
-    $this->connect();
-    $this->freeResult();
-
-    if (\is_string($query)) {
-      $sQuery = new StringQuery();
-      $sQuery->setQuery($query);
-      $query = $sQuery;
+        return $this->query;
     }
 
-    $this->query = $query;
+    /**
+     * Replace the `#__` placeholder with the table prefix, outside '…' and "…" literals.
+     *
+     * @param  string  $sql  The SQL text
+     * @return string  The SQL with the prefix in place
+     */
+    protected function replacePrefix(string $sql): string
+    {
+        $escaped   = false;
+        $startPos  = 0;
+        $quoteChar = '';
+        $literal   = '';
 
-    $sql = $this->replacePrefix((string) $this->query);
+        $sql = trim($sql);
+        $n = strlen($sql);
 
-    $this->statement = $this->prepareStatement($sql);
+        while ($startPos < $n) {
+            $ip = strpos($sql, '#__', $startPos);
+            if ($ip === false) {
+                break;
+            }
 
-    return $this->query;
-  }
+            $j = strpos($sql, "'", $startPos);
+            $k = strpos($sql, '"', $startPos);
+            if (($k !== false) && (($k < $j) || ($j === false))) {
+                $quoteChar = '"';
+                $j = $k;
+            } else {
+                $quoteChar = "'";
+            }
 
-  /**
-   * Replace the `#__` placeholder with the table prefix, outside '…' and "…" literals.
-   *
-   * @param  string  $sql  The SQL text
-   * @return string  The SQL with the prefix in place
-   */
-  protected function replacePrefix(string $sql): string
-  {
-    $escaped   = false;
-    $startPos  = 0;
-    $quoteChar = '';
-    $literal   = '';
+            if ($j === false) {
+                $j = $n;
+            }
 
-    $sql = trim($sql);
-    $n = strlen($sql);
+            $literal .= str_replace('#__', $this->tablePrefix, substr($sql, $startPos, $j - $startPos));
+            $startPos = $j;
 
-    while ($startPos < $n) {
-      $ip = strpos($sql, '#__', $startPos);
-      if ($ip === false) {
-        break;
-      }
+            $j = $startPos + 1;
 
-      $j = strpos($sql, "'", $startPos);
-      $k = strpos($sql, '"', $startPos);
-      if (($k !== false) && (($k < $j) || ($j === false))) {
-        $quoteChar = '"';
-        $j = $k;
-      } else {
-        $quoteChar = "'";
-      }
+            if ($j >= $n) {
+                break;
+            }
 
-      if ($j === false) {
-        $j = $n;
-      }
+            // quote comes first, find end of quote
+            while (true) {
+                $k = strpos($sql, $quoteChar, $j);
+                $escaped = false;
+                if ($k === false) {
+                    break;
+                }
+                $l = $k - 1;
+                while ($l >= 0 && $sql[$l] == '\\') {
+                    $l--;
+                    $escaped = !$escaped;
+                }
+                if ($escaped) {
+                    $j = $k + 1;
+                    continue;
+                }
+                break;
+            }
 
-      $literal .= str_replace('#__', $this->tablePrefix, substr($sql, $startPos, $j - $startPos));
-      $startPos = $j;
+            if ($k === false) {
+                // error in the query - no end quote; ignore it
+                break;
+            }
 
-      $j = $startPos + 1;
-
-      if ($j >= $n) {
-        break;
-      }
-
-      // quote comes first, find end of quote
-      while (true) {
-        $k = strpos($sql, $quoteChar, $j);
-        $escaped = false;
-        if ($k === false) {
-          break;
+            $literal .= substr($sql, $startPos, $k - $startPos + 1);
+            $startPos = $k + 1;
         }
-        $l = $k - 1;
-        while ($l >= 0 && $sql[$l] == '\\') {
-          $l--;
-          $escaped = !$escaped;
+
+        if ($startPos < $n) {
+            $literal .= substr($sql, $startPos, $n - $startPos);
         }
-        if ($escaped) {
-          $j = $k + 1;
-          continue;
+
+        return $literal;
+    }
+
+    /*******************************
+     * FETCH
+     *******************************/
+
+    /**
+     * Fetch the next row as an array indexed both by column name and by number.
+     *
+     * @return array|null|false  The row, false when there is none left, null without a statement
+     */
+    protected function fetchRow(): array|false|null
+    {
+        if ($this->statement) {
+            return $this->statement->fetch(FetchMode::MIXED->value);
         }
-        break;
-      }
-
-      if ($k === false) {
-        // error in the query - no end quote; ignore it
-        break;
-      }
-
-      $literal .= substr($sql, $startPos, $k - $startPos + 1);
-      $startPos = $k + 1;
+        return null;
     }
 
-    if ($startPos < $n) {
-      $literal .= substr($sql, $startPos, $n - $startPos);
+    /**
+     * Fetch the next row as a numerically indexed array.
+     *
+     * @return array|null|false  The row, false when there is none left, null without a statement
+     */
+    protected function fetchArray(): array|false|null
+    {
+        if ($this->statement) {
+            return $this->statement->fetch(FetchMode::NUMERIC->value);
+        }
+        return null;
     }
 
-    return $literal;
-  }
-
-  /******************************* 
-   * FETCH
-   *******************************/
-
-  /**
-   * Fetch the next row as an array indexed both by column name and by number.
-   *
-   * @return array|null|false  The row, false when there is none left, null without a statement
-   */
-  protected function fetchRow(): array|null|false
-  {
-    if ($this->statement) {
-      return $this->statement->fetch(FetchMode::MIXED->value);
-    }
-    return null;
-  }
-
-  /**
-   * Fetch the next row as a numerically indexed array.
-   *
-   * @return array|null|false  The row, false when there is none left, null without a statement
-   */
-  protected function fetchArray(): array|null|false
-  {
-    if ($this->statement) {
-      return $this->statement->fetch(FetchMode::NUMERIC->value);
-    }
-    return null;
-  }
-
-  /**
-   * Fetch the next row as an array indexed by column name.
-   *
-   * @return array|null|false  The row, false when there is none left, null without a statement
-   */
-  protected function fetchAssoc(): array|null|false
-  {
-    if ($this->statement) {
-      return $this->statement->fetch(FetchMode::ASSOCIATIVE->value);
-    }
-    return null;
-  }
-
-  /**
-   * Fetch the next row with the statement's fetch mode (an object of the class set by
-   * loadObject() or loadObjectList()).
-   *
-   * @return object|null|false  The row, false when there is none left, null without a statement
-   */
-  protected function fetchObject(): object|null|false
-  {
-    if ($this->statement) {
-      return $this->statement->fetch();
-    }
-    return null;
-  }
-
-  /******************************* 
-   * LOAD QUERY RESULTS
-   *******************************/
-
-  /**
-   * {@inheritDoc}
-   */
-  public function loadAssoc(): array|null
-  {
-    $this->execute();
-
-    $result = null;
-    if ($row = $this->fetchAssoc()) {
-      $result = $row;
+    /**
+     * Fetch the next row as an array indexed by column name.
+     *
+     * @return array|null|false  The row, false when there is none left, null without a statement
+     */
+    protected function fetchAssoc(): array|false|null
+    {
+        if ($this->statement) {
+            return $this->statement->fetch(FetchMode::ASSOCIATIVE->value);
+        }
+        return null;
     }
 
-    $this->freeResult();
-
-    return $result;
-  }
-
-  /**
-   * {@inheritDoc}
-   */
-  public function loadRow(): array|null
-  {
-    $this->execute();
-
-    $result = null;
-    if ($row = $this->fetchArray()) {
-      $result = $row;
+    /**
+     * Fetch the next row with the statement's fetch mode (an object of the class set by
+     * loadObject() or loadObjectList()).
+     *
+     * @return object|null|false  The row, false when there is none left, null without a statement
+     */
+    protected function fetchObject(): object|false|null
+    {
+        if ($this->statement) {
+            return $this->statement->fetch();
+        }
+        return null;
     }
 
-    $this->freeResult();
+    /*******************************
+     * LOAD QUERY RESULTS
+     *******************************/
 
-    return $result;
-  }
+    /**
+     * {@inheritDoc}
+     */
+    public function loadAssoc(): ?array
+    {
+        $this->execute();
 
-  /**
-   * {@inheritDoc}
-   */
-  public function loadColumn(string|int $column = 0): array
-  {
-    $this->execute();
+        $result = null;
+        if ($row = $this->fetchAssoc()) {
+            $result = $row;
+        }
 
-    $results = [];
-    while ($row = $this->fetchRow()) {
-      $results[] = $row[$column];
+        $this->freeResult();
+
+        return $result;
     }
 
-    $this->freeResult();
+    /**
+     * {@inheritDoc}
+     */
+    public function loadRow(): ?array
+    {
+        $this->execute();
 
-    return $results;
-  }
+        $result = null;
+        if ($row = $this->fetchArray()) {
+            $result = $row;
+        }
 
-  /**
-   * {@inheritDoc}
-   */
-  public function loadResult()
-  {
-    $this->execute();
+        $this->freeResult();
 
-    $result = null;
-
-    // read this execution: loadColumn() would execute the query a second time
-    if ($row = $this->fetchRow()) {
-      $result = $row[0];
+        return $result;
     }
 
-    $this->freeResult();
+    /**
+     * {@inheritDoc}
+     */
+    public function loadColumn(string|int $column = 0): array
+    {
+        $this->execute();
 
-    return $result;
-  }
+        $results = [];
+        while ($row = $this->fetchRow()) {
+            $results[] = $row[$column];
+        }
 
-  /**
-   * {@inheritDoc}
-   */
-  public function loadObject(string $class = \stdClass::class): object|null
-  {
-    if ($this->statement) {
-      $fetchMode = $class === \stdClass::class ? FetchMode::STANDARD_OBJECT->value : FetchMode::CUSTOM_OBJECT->value;
+        $this->freeResult();
 
-      if ($fetchMode === FetchMode::STANDARD_OBJECT->value) {
-        $this->statement->setFetchMode($fetchMode);
-      } else {
-        $this->statement->setFetchMode($fetchMode, $class);
-      }
+        return $results;
     }
 
-    $this->execute();
+    /**
+     * {@inheritDoc}
+     */
+    public function loadResult()
+    {
+        $this->execute();
 
-    $result = null;
-    if ($object = $this->fetchObject()) {
-      $result = $object;
+        $result = null;
+
+        // read this execution: loadColumn() would execute the query a second time
+        if ($row = $this->fetchRow()) {
+            $result = $row[0];
+        }
+
+        $this->freeResult();
+
+        return $result;
     }
 
-    $this->freeResult();
+    /**
+     * {@inheritDoc}
+     */
+    public function loadObject(string $class = \stdClass::class): ?object
+    {
+        if ($this->statement) {
+            $fetchMode = $class === \stdClass::class ? FetchMode::STANDARD_OBJECT->value : FetchMode::CUSTOM_OBJECT->value;
 
-    return $result;
-  }
+            if ($fetchMode === FetchMode::STANDARD_OBJECT->value) {
+                $this->statement->setFetchMode($fetchMode);
+            } else {
+                $this->statement->setFetchMode($fetchMode, $class);
+            }
+        }
 
-  /**
-   * {@inheritDoc}
-   */
-  public function loadAssocList(string $key = '', string $column = ''): array
-  {
-    $this->execute();
+        $this->execute();
 
-    $results = [];
-    while ($row = $this->fetchAssoc()) {
-      $value = $column ? ($row[$column] ?? $row) : $row;
+        $result = null;
+        if ($object = $this->fetchObject()) {
+            $result = $object;
+        }
 
-      if ($key) {
-        // a NULL key becomes '' (what PHP did silently before 8.5)
-        $results[$row[$key] ?? ''] = $value;
-      } else {
-        $results[] = $value;
-      }
+        $this->freeResult();
+
+        return $result;
     }
 
-    $this->freeResult();
+    /**
+     * {@inheritDoc}
+     */
+    public function loadAssocList(string $key = '', string $column = ''): array
+    {
+        $this->execute();
 
-    return $results;
-  }
+        $results = [];
+        while ($row = $this->fetchAssoc()) {
+            $value = $column ? ($row[$column] ?? $row) : $row;
 
-  /**
-   * {@inheritDoc}
-   */
-  public function loadRowList(string $key = ''): array
-  {
-    $this->execute();
+            if ($key) {
+                // a NULL key becomes '' (what PHP did silently before 8.5)
+                $results[$row[$key] ?? ''] = $value;
+            } else {
+                $results[] = $value;
+            }
+        }
 
-    $results = [];
-    while ($row = $this->fetchArray()) {
-      if ($key) {
-        $results[$row[$key] ?? ''] = $row;
-      } else {
-        $results[] = $row;
-      }
+        $this->freeResult();
+
+        return $results;
     }
 
-    $this->freeResult();
+    /**
+     * {@inheritDoc}
+     */
+    public function loadRowList(string $key = ''): array
+    {
+        $this->execute();
 
-    return $results;
-  }
+        $results = [];
+        while ($row = $this->fetchArray()) {
+            if ($key) {
+                $results[$row[$key] ?? ''] = $row;
+            } else {
+                $results[] = $row;
+            }
+        }
 
-  /**
-   * {@inheritDoc}
-   */
-  public function loadObjectList(string $key = '', string $class = \stdClass::class): array
-  {
-    if ($this->statement) {
-      $fetchMode = $class === \stdClass::class ? FetchMode::STANDARD_OBJECT->value : FetchMode::CUSTOM_OBJECT->value;
+        $this->freeResult();
 
-      if ($fetchMode === FetchMode::STANDARD_OBJECT->value) {
-        $this->statement->setFetchMode($fetchMode);
-      } else {
-        $this->statement->setFetchMode($fetchMode, $class);
-      }
+        return $results;
     }
 
-    $this->execute();
+    /**
+     * {@inheritDoc}
+     */
+    public function loadObjectList(string $key = '', string $class = \stdClass::class): array
+    {
+        if ($this->statement) {
+            $fetchMode = $class === \stdClass::class ? FetchMode::STANDARD_OBJECT->value : FetchMode::CUSTOM_OBJECT->value;
 
-    $results = [];
-    while ($row = $this->fetchObject()) {
-      if ($key) {
-        $results[$row->$key ?? ''] = $row;
-      } else {
-        $results[] = $row;
-      }
+            if ($fetchMode === FetchMode::STANDARD_OBJECT->value) {
+                $this->statement->setFetchMode($fetchMode);
+            } else {
+                $this->statement->setFetchMode($fetchMode, $class);
+            }
+        }
+
+        $this->execute();
+
+        $results = [];
+        while ($row = $this->fetchObject()) {
+            if ($key) {
+                $results[$row->$key ?? ''] = $row;
+            } else {
+                $results[] = $row;
+            }
+        }
+
+        $this->freeResult();
+
+        return $results;
     }
 
-    $this->freeResult();
+    /**
+     * {@inheritDoc}
+     */
+    public function getNumRows(): int
+    {
+        $this->connect();
 
-    return $results;
-  }
+        if ($this->statement) {
+            return $this->statement->rowCount();
+        }
 
-  /**
-   * {@inheritDoc}
-   */
-  public function getNumRows(): int
-  {
-    $this->connect();
-
-    if ($this->statement) {
-      return $this->statement->rowCount();
+        return 0;
     }
 
-    return 0;
-  }
+    /**
+     * {@inheritDoc}
+     */
+    public function getAffectedRows(): int
+    {
+        $this->connect();
 
-  /**
-   * {@inheritDoc}
-   */
-  public function getAffectedRows(): int
-  {
-    $this->connect();
+        if ($this->statement) {
+            return $this->statement->rowCount();
+        }
 
-    if ($this->statement) {
-      return $this->statement->rowCount();
+        return 0;
     }
 
-    return 0;
-  }
+    /**
+     * Close the cursor of the current statement so the next query can run.
+     *
+     * @return void
+     */
+    protected function freeResult()
+    {
+        $this->executed = false;
 
-  /**
-   * Close the cursor of the current statement so the next query can run.
-   *
-   * @return void
-   */
-  protected function freeResult()
-  {
-    $this->executed = false;
-
-    if ($this->statement) {
-      $this->statement->closeCursor();
-    }
-  }
-
-  /******************************* 
-   * RECORDS QUERY SHORTCUTS
-   *******************************/
-
-  /**
-   * {@inheritDoc}
-   */
-  public function recordExists(string $tblName, array $properties, string $selectField = 'id'): bool
-  {
-    if (empty($properties)) {
-      return false;
+        if ($this->statement) {
+            $this->statement->closeCursor();
+        }
     }
 
-    $where = [];
-    foreach ($properties as $key => $value) {
-      $where[] = $this->quoteName($key) . '=' . $this->quote($value);
+    /*******************************
+     * RECORDS QUERY SHORTCUTS
+     *******************************/
+
+    /**
+     * {@inheritDoc}
+     */
+    public function recordExists(string $tblName, array $properties, string $selectField = 'id'): bool
+    {
+        if (empty($properties)) {
+            return false;
+        }
+
+        $where = [];
+        foreach ($properties as $key => $value) {
+            $where[] = $this->quoteName($key) . '=' . $this->quote($value);
+        }
+
+        // the prefix is swapped before quoting: replacePrefix() leaves "…" alone
+        $this->setQuery(
+            'SELECT ' . $this->quoteName($selectField)
+            . ' FROM ' . $this->quoteName($this->replacePrefix($tblName))
+            . ' WHERE ' . implode(' AND ', $where),
+        );
+
+        $id = (int) $this->loadResult();
+
+        return $id > 0;
     }
 
-    // the prefix is swapped before quoting: replacePrefix() leaves "…" alone
-    $this->setQuery(
-      'SELECT ' . $this->quoteName($selectField)
-        . ' FROM ' . $this->quoteName($this->replacePrefix($tblName))
-        . ' WHERE ' . implode(' AND ', $where)
-    );
+    /*******************************
+     * QUOTES
+     *******************************/
 
-    $id = (int) $this->loadResult();
+    /**
+     * A quoted string literal. Every string is quoted (2.3.0): the PHP type
+     * decides, not the content — a digit string used to go out bare.
+     */
+    public function quote(string $text, bool $escape = true): string
+    {
+        if (true === $escape) {
+            $text = $this->escape($text);
+        }
 
-    return $id > 0;
-  }
-
-  /******************************* 
-   * QUOTES
-   *******************************/
-
-  /**
-   * A quoted string literal. Every string is quoted (2.3.0): the PHP type
-   * decides, not the content — a digit string used to go out bare.
-   */
-  public function quote(string $text, bool $escape = true): string
-  {
-    if (true === $escape) {
-      $text = $this->escape($text);
+        return '\'' . $text . '\'';
     }
 
-    return '\'' . $text . '\'';
-  }
+    /**
+     * {@inheritDoc}
+     */
+    public function quoteName(string $name, ?string $as = null): string
+    {
+        $quotedName = $this->quoteNameStr(explode('.', $name));
+        $quotedAs = $as ? ' AS ' . $this->quoteNameStr([$as]) : '';
 
-  /**
-   * {@inheritDoc}
-   */
-  public function quoteName(string $name, string|null $as = null): string
-  {
-    $quotedName = $this->quoteNameStr(explode('.', $name));
-    $quotedAs = $as ? ' AS ' . $this->quoteNameStr([$as]) : '';
-
-    return $quotedName . $quotedAs;
-  }
-
-  /**
-   * Quote each part of a dotted name, doubling the quote character inside a part.
-   *
-   * @param  array<string|null>  $strArr  The parts (`['db', 'table']`); a null part is skipped
-   * @return string    The quoted parts joined with a dot
-   */
-  protected function quoteNameStr(array $strArr): string
-  {
-    $parts = [];
-    foreach ($strArr as $part) {
-      if (is_null($part)) {
-        continue;
-      }
-
-      // the quote character inside a name is doubled (standard SQL), so the
-      // name cannot close its quotes early; a valid identifier is unchanged
-      $parts[] = $this->nameQuote . str_replace($this->nameQuote, $this->nameQuote . $this->nameQuote, $part) . $this->nameQuote;
+        return $quotedName . $quotedAs;
     }
 
-    return implode('.', $parts);
-  }
+    /**
+     * Quote each part of a dotted name, doubling the quote character inside a part.
+     *
+     * @param  array<string|null>  $strArr  The parts (`['db', 'table']`); a null part is skipped
+     * @return string    The quoted parts joined with a dot
+     */
+    protected function quoteNameStr(array $strArr): string
+    {
+        $parts = [];
+        foreach ($strArr as $part) {
+            if (is_null($part)) {
+                continue;
+            }
 
-  /**
-   * Shorthand for escape()
-   */
-  public function e(string $text, bool $extra = false): string
-  {
-    return $this->escape($text, $extra);
-  }
+            // the quote character inside a name is doubled (standard SQL), so the
+            // name cannot close its quotes early; a valid identifier is unchanged
+            $parts[] = $this->nameQuote . str_replace($this->nameQuote, $this->nameQuote . $this->nameQuote, $part) . $this->nameQuote;
+        }
 
-  /**
-   * Shorthand for quote()
-   */
-  public function q(string $text, bool $escape = true): string
-  {
-    return $this->quote($text, $escape);
-  }
-
-  /**
-   * Shorthand for quoteName()
-   */
-  public function qn(string $name, string|null $as = null): string
-  {
-    return $this->quoteName($name, $as);
-  }
-
-  /******************************* 
-   * SANITIZE
-   *******************************/
-
-  /**
-   * {@inheritDoc}
-   */
-  public function escape(string $text, bool $extra = false): string
-  {
-    // Note: Driver-specific implementations should override this
-    // This base implementation provides basic escaping
-    if (true === $extra) {
-      $text = \addcslashes($text, '%_');
+        return implode('.', $parts);
     }
 
-    return $text;
-  }
-
-  /**
-   * {@inheritDoc}
-   */
-  public function getNullDate(bool $dateTime = true): string
-  {
-    return true === $dateTime ? $this->nullDate : substr($this->nullDate, 0, 10);
-  }
-
-  /**
-   * {@inheritDoc}
-   */
-  public function isNullDate(string $testDate): bool
-  {
-    return '' === $testDate || substr($this->nullDate, 0, 10) === substr($testDate, 0, 10);
-  }
-
-  /**
-   * {@inheritDoc}
-   */
-  public function valuesToString(array $values): string
-  {
-    $in = [];
-    foreach ($values as $value) {
-      $in[] = $this->quote($value);
+    /**
+     * Shorthand for escape()
+     */
+    public function e(string $text, bool $extra = false): string
+    {
+        return $this->escape($text, $extra);
     }
-    return implode(', ', $in);
-  }
 
-  /**
-   * {@inheritDoc}
-   */
-  public function currentTimestamp(): string
-  {
-    return 'CURRENT_TIMESTAMP';
-  }
-
-  /**
-   * {@inheritDoc}
-   */
-  public function charLength(string $field): string
-  {
-    return 'CHAR_LENGTH(' . $field . ')';
-  }
-
-  /**
-   * {@inheritDoc}
-   */
-  public function concatenate(array $values, string $separator = ''): string
-  {
-    if ($separator) {
-      return 'CONCAT_WS(' . $this->quote($separator) . ', ' . implode(', ', $values) . ')';
+    /**
+     * Shorthand for quote()
+     */
+    public function q(string $text, bool $escape = true): string
+    {
+        return $this->quote($text, $escape);
     }
-    return 'CONCAT(' . implode(', ', $values) . ')';
-  }
+
+    /**
+     * Shorthand for quoteName()
+     */
+    public function qn(string $name, ?string $as = null): string
+    {
+        return $this->quoteName($name, $as);
+    }
+
+    /*******************************
+     * SANITIZE
+     *******************************/
+
+    /**
+     * {@inheritDoc}
+     */
+    public function escape(string $text, bool $extra = false): string
+    {
+        // Note: Driver-specific implementations should override this
+        // This base implementation provides basic escaping
+        if (true === $extra) {
+            $text = \addcslashes($text, '%_');
+        }
+
+        return $text;
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    public function getNullDate(bool $dateTime = true): string
+    {
+        return true === $dateTime ? $this->nullDate : substr($this->nullDate, 0, 10);
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    public function isNullDate(string $testDate): bool
+    {
+        return '' === $testDate || substr($this->nullDate, 0, 10) === substr($testDate, 0, 10);
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    public function valuesToString(array $values): string
+    {
+        $in = [];
+        foreach ($values as $value) {
+            $in[] = $this->quote($value);
+        }
+        return implode(', ', $in);
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    public function currentTimestamp(): string
+    {
+        return 'CURRENT_TIMESTAMP';
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    public function charLength(string $field): string
+    {
+        return 'CHAR_LENGTH(' . $field . ')';
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    public function concatenate(array $values, string $separator = ''): string
+    {
+        if ($separator) {
+            return 'CONCAT_WS(' . $this->quote($separator) . ', ' . implode(', ', $values) . ')';
+        }
+        return 'CONCAT(' . implode(', ', $values) . ')';
+    }
 }
