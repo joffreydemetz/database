@@ -5,6 +5,8 @@
  * @license   MIT License; <https://opensource.org/licenses/MIT>
  */
 
+declare(strict_types=1);
+
 namespace JDZ\Database\Pdo;
 
 use JDZ\Database\ParamType;
@@ -26,7 +28,7 @@ class PdoStatement implements StatementInterface
     /**
      * {@inheritDoc}
      */
-    public function bindParam(string|int $parameter, &$variable, string|int|ParamType $dataType = ParamType::STR, ?int $maxLength = null, ?array $driverOptions = null): bool
+    public function bindParam(string|int $parameter, mixed &$variable, string|int|ParamType $dataType = ParamType::STR, ?int $maxLength = null, ?array $driverOptions = null): bool
     {
         $type = $this->convertParameterType($dataType);
         $extraParameters = \array_slice(\func_get_args(), 3);
@@ -98,7 +100,7 @@ class PdoStatement implements StatementInterface
      *
      * @return void
      */
-    public function debugDumpParams()
+    public function debugDumpParams(): void
     {
         $this->pdoStatement->debugDumpParams();
     }
@@ -122,7 +124,7 @@ class PdoStatement implements StatementInterface
     /**
      * {@inheritDoc}
      */
-    public function fetch(?int $fetchStyle = null, int $cursorOffset = 0)
+    public function fetch(?int $fetchStyle = null, int $cursorOffset = 0): mixed
     {
         if (null === $fetchStyle) {
             return $this->pdoStatement->fetch();
@@ -142,7 +144,7 @@ class PdoStatement implements StatementInterface
     /**
      * {@inheritDoc}
      */
-    public function setFetchMode(int $fetchMode, ...$args): void
+    public function setFetchMode(int $fetchMode, mixed ...$args): void
     {
         $this->pdoStatement->setFetchMode($fetchMode, ...$args);
     }

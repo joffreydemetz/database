@@ -5,7 +5,11 @@
  * @license   MIT License; <https://opensource.org/licenses/MIT>
  */
 
+declare(strict_types=1);
+
 namespace JDZ\Database\Contract;
+
+use JDZ\Database\ParamType;
 
 /**
  * Database Statement Interface
@@ -20,12 +24,12 @@ interface StatementInterface
      *
      * @param   string|int  $parameter      Parameter identifier (name or position)
      * @param   mixed       $variable       Variable to bind (by reference)
-     * @param   string      $dataType       Data type (string, int, bool, lob, null)
+     * @param   string|int|ParamType  $dataType  Data type: a ParamType, its value, or its name (string, int, bool, lob, null)
      * @param   int|null    $length         Maximum length (optional)
      * @param   array       $driverOptions  Driver-specific options
      * @return  bool        True on success
      */
-    public function bindParam(string|int $parameter, &$variable, string $dataType = 'string', ?int $length = null, array $driverOptions = []): bool;
+    public function bindParam(string|int $parameter, mixed &$variable, string|int|ParamType $dataType = ParamType::STR, ?int $length = null, array $driverOptions = []): bool;
 
     /**
      * Close the cursor, enabling the statement to be executed again
@@ -61,7 +65,7 @@ interface StatementInterface
      * @param   int       $cursorOffset  Row offset for cursor-oriented fetch
      * @return  mixed     Fetched row or false
      */
-    public function fetch(?int $fetchStyle = null, int $cursorOffset = 0);
+    public function fetch(?int $fetchStyle = null, int $cursorOffset = 0): mixed;
 
     /**
      * Get the number of rows affected or returned
@@ -76,5 +80,5 @@ interface StatementInterface
      * @param   int    $fetchMode  Fetch mode constant
      * @param   mixed  ...$args    Additional arguments (class name, constructor args, etc.)
      */
-    public function setFetchMode(int $fetchMode, ...$args): void;
+    public function setFetchMode(int $fetchMode, mixed ...$args): void;
 }

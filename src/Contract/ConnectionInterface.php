@@ -5,6 +5,8 @@
  * @license   MIT License; <https://opensource.org/licenses/MIT>
  */
 
+declare(strict_types=1);
+
 namespace JDZ\Database\Contract;
 
 use JDZ\Database\Exception\DatabaseException;
@@ -24,12 +26,12 @@ interface ConnectionInterface
      * @return  mixed  The underlying connection resource (PDO or mysqli)
      * @throws  DatabaseException  If connection fails
      */
-    public function connect(array $attrs = []);
+    public function connect(array $attrs = []): mixed;
 
     /**
      * Check if the database driver is available
      *
      * @throws  DatabaseException  If driver is not available
      */
-    public function checkIfDriverAvailable();
+    public function checkIfDriverAvailable(): void;
 }

@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace JDZ\Database\Tests\Integration;
 
 use JDZ\Database\Exception\DatabaseException;
@@ -7,6 +9,8 @@ use JDZ\Database\Exception\ExecutionFailureException;
 use JDZ\Database\Exception\PrepareStatementFailureException;
 use JDZ\Database\Mysqli\MysqliDatabase;
 use JDZ\Database\Query\StringQuery;
+use JDZ\Database\Query\SelectQuery;
+use JDZ\Database\Tests\Fixtures\TypedRow;
 use JDZ\Database\Tests\Fixtures\UserRow;
 use JDZ\Database\Tests\TestCase;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -708,5 +712,25 @@ class MysqliDatabaseTest extends TestCase
 
         $this->assertSame(1, $db->loadResult());
         $db->disconnect();
+    }
+
+    // ------------------------------------------------------------ 3.0.0
+
+    public function testATypedRowClassIsFilledAsWithPdo(): void
+    {
+        $this->db->setQuery("SELECT '7' AS id, CAST(12.5 AS DECIMAL(6,2)) AS price, 1 AS active, 99 AS code, 'n' AS note");
+
+        $this->assertSame([7, 12.5, true, '99', 'n'], $this->db->loadObject(TypedRow::class)->values());
+    }
+
+    public function testExecuteAnswersTrueAndBindsEveryType(): void
+    {
+        $query = (new SelectQuery())->select(':i + 1 AS i, :s AS s, :b AS b, :n AS n')
+            ->bindValue(':i', 41, 'int')->bindValue(':s', 5)->bindValue(':b', true, 'bool')->bindValue(':n', null, 'null');
+        $this->db->setQuery($query);
+        $this->assertTrue($this->db->execute());
+
+        $this->db->setQuery($query);
+        $this->assertSame(['i' => 42, 's' => '5', 'b' => 1, 'n' => null], $this->db->loadAssoc());
     }
 }

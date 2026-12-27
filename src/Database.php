@@ -5,25 +5,33 @@
  * @license   MIT License; <https://opensource.org/licenses/MIT>
  */
 
+declare(strict_types=1);
+
 namespace JDZ\Database;
 
 use JDZ\Database\Exception\DatabaseException;
 use JDZ\Database\Exception\ExecutionFailureException;
 use JDZ\Database\Contract\DatabaseInterface;
 use JDZ\Database\Contract\ConnectionInterface;
+use JDZ\Database\Contract\LimitQueryInterface;
 use JDZ\Database\Contract\StatementInterface;
 use JDZ\Database\Contract\QueryInterface;
 use JDZ\Database\FetchMode;
 use JDZ\Database\Query\StringQuery;
 use JDZ\Database\Query\SelectQuery;
 
+/**
+ * What the drivers share: the current query, the load*() family, the quoting and the table prefix.
+ *
+ * @phpstan-consistent-constructor
+ */
 abstract class Database implements DatabaseInterface
 {
-    public string $tablePrefix;
-    public string $nullDate;
-    public string $nameQuote;
-    public string $dateFormat = 'Y-m-d H:i:s';
-    public string $lastQueryStr = '';
+    public protected(set) string $tablePrefix;
+    public protected(set) string $nullDate;
+    public protected(set) string $nameQuote;
+    public protected(set) string $dateFormat = 'Y-m-d H:i:s';
+    public protected(set) string $lastQueryStr = '';
 
     protected ?ConnectionInterface $connection;
     protected ?StatementInterface $statement = null;
@@ -33,29 +41,9 @@ abstract class Database implements DatabaseInterface
 
     protected ?QueryInterface $query = null;
 
-    /**
-     * @deprecated since 2.4.0, removed in 3.0.0: never read (LIMIT and OFFSET belong to the query)
-     */
-    protected int $limit = 0;
-
-    /**
-     * @deprecated since 2.4.0, removed in 3.0.0: never read (LIMIT and OFFSET belong to the query)
-     */
-    protected int $offset = 0;
-
     protected bool $executed = false;
     protected int $count = 0;
     protected bool $reconnecting = false;
-
-    /**
-     * @deprecated since 2.4.0, removed in 3.0.0: never read (errors are thrown as DatabaseException)
-     */
-    protected int $errorNum = 0;
-
-    /**
-     * @deprecated since 2.4.0, removed in 3.0.0: never read (errors are thrown as DatabaseException)
-     */
-    protected string $errorMsg;
 
     /**
      * Named constructor: build this driver from a Doctrine-style DSN string.
@@ -78,10 +66,28 @@ abstract class Database implements DatabaseInterface
      * Build the driver from its options. Nothing connects until the first query.
      *
      * @param  array  $options  Driver options (see the README): `tblprefix` (default ''), `sqlModes`,
-     *                          `driverOptions`, and the connection keys of the driver
+     *                          `driverOptions`, and the connection keys of the driver. A number is
+     *                          taken where a string is expected, and the port can be a string
+     * @throws DatabaseException  When the port is not a number
      */
     public function __construct(array $options)
     {
+        // options come from environment variables, YAML files and DSN strings: a password can
+        // be a number, a port a string
+        foreach (['tblprefix', 'driver', 'host', 'dbname', 'user', 'pass', 'socket', 'charset'] as $key) {
+            if (isset($options[$key]) && is_scalar($options[$key])) {
+                $options[$key] = (string) $options[$key];
+            }
+        }
+
+        if (!empty($options['port'])) {
+            $port = filter_var($options['port'], FILTER_VALIDATE_INT);
+            if (false === $port) {
+                throw new DatabaseException('Invalid port: a number is expected');
+            }
+            $options['port'] = $port;
+        }
+
         $this->tablePrefix = $options['tblprefix'] ?? '';
         unset($options['tblprefix']);
 
@@ -105,8 +111,10 @@ abstract class Database implements DatabaseInterface
     /**
      * {@inheritDoc}
      */
-    public function disconnect()
+    public function disconnect(): void
     {
+        // a statement holds the handle it was prepared on
+        $this->statement = null;
         $this->sqlConn = null;
         $this->connection = null;
     }
@@ -114,7 +122,7 @@ abstract class Database implements DatabaseInterface
     /**
      * {@inheritDoc}
      */
-    public function execute()
+    public function execute(): bool
     {
         $this->connect();
 
@@ -129,7 +137,7 @@ abstract class Database implements DatabaseInterface
         }
 
         try {
-            $sql = $this->replacePrefix((string) $this->query);
+            $sql = $this->renderQuery($this->query);
             $this->lastQueryStr = $sql;
 
             $this->executed = $this->statement->execute();
@@ -152,11 +160,13 @@ abstract class Database implements DatabaseInterface
                     $this->reconnecting = false;
                 }
 
-                return;
+                return true;
             }
 
             throw new DatabaseException($e->getMessage(), $e->getCode(), $e);
         }
+
+        return true;
     }
 
     /**
@@ -183,11 +193,30 @@ abstract class Database implements DatabaseInterface
 
         $this->query = $query;
 
-        $sql = $this->replacePrefix((string) $this->query);
+        $sql = $this->renderQuery($this->query);
 
         $this->statement = $this->prepareStatement($sql);
 
         return $this->query;
+    }
+
+    /**
+     * The SQL of a query as this driver sends it: the table prefix in place, and the server's
+     * own form for an offset without a limit.
+     */
+    protected function renderQuery(QueryInterface $query): string
+    {
+        return $this->replacePrefix(
+            $query instanceof LimitQueryInterface ? $query->toString($this->noLimit()) : (string) $query,
+        );
+    }
+
+    /**
+     * What the server expects in front of an OFFSET without a limit ('' for nothing).
+     */
+    protected function noLimit(): string
+    {
+        return LimitQueryInterface::NO_LIMIT;
     }
 
     /**
@@ -384,7 +413,7 @@ abstract class Database implements DatabaseInterface
     /**
      * {@inheritDoc}
      */
-    public function loadResult()
+    public function loadResult(): mixed
     {
         $this->execute();
 
@@ -436,9 +465,9 @@ abstract class Database implements DatabaseInterface
 
         $results = [];
         while ($row = $this->fetchAssoc()) {
-            $value = $column ? ($row[$column] ?? $row) : $row;
+            $value = '' !== $column ? ($row[$column] ?? $row) : $row;
 
-            if ($key) {
+            if ('' !== $key) {
                 // a NULL key becomes '' (what PHP did silently before 8.5)
                 $results[$row[$key] ?? ''] = $value;
             } else {
@@ -460,7 +489,7 @@ abstract class Database implements DatabaseInterface
 
         $results = [];
         while ($row = $this->fetchArray()) {
-            if ($key) {
+            if ('' !== $key) {
                 $results[$row[$key] ?? ''] = $row;
             } else {
                 $results[] = $row;
@@ -491,7 +520,7 @@ abstract class Database implements DatabaseInterface
 
         $results = [];
         while ($row = $this->fetchObject()) {
-            if ($key) {
+            if ('' !== $key) {
                 $results[$row->$key ?? ''] = $row;
             } else {
                 $results[] = $row;
@@ -536,7 +565,7 @@ abstract class Database implements DatabaseInterface
      *
      * @return void
      */
-    protected function freeResult()
+    protected function freeResult(): void
     {
         $this->executed = false;
 
@@ -560,7 +589,7 @@ abstract class Database implements DatabaseInterface
 
         $where = [];
         foreach ($properties as $key => $value) {
-            $where[] = $this->quoteName($key) . '=' . $this->quote($value);
+            $where[] = $this->quoteName((string) $key) . '=' . $this->quoteValue($value);
         }
 
         // the prefix is swapped before quoting: replacePrefix() leaves "…" alone
@@ -593,12 +622,20 @@ abstract class Database implements DatabaseInterface
     }
 
     /**
+     * quote() for a value of any scalar type: a number or a boolean is quoted as its text.
+     */
+    private function quoteValue(mixed $value): string
+    {
+        return $this->quote(is_scalar($value) ? (string) $value : $value);
+    }
+
+    /**
      * {@inheritDoc}
      */
     public function quoteName(string $name, ?string $as = null): string
     {
         $quotedName = $this->quoteNameStr(explode('.', $name));
-        $quotedAs = $as ? ' AS ' . $this->quoteNameStr([$as]) : '';
+        $quotedAs = null !== $as && '' !== $as ? ' AS ' . $this->quoteNameStr([$as]) : '';
 
         return $quotedName . $quotedAs;
     }
@@ -690,7 +727,7 @@ abstract class Database implements DatabaseInterface
     {
         $in = [];
         foreach ($values as $value) {
-            $in[] = $this->quote($value);
+            $in[] = $this->quoteValue($value);
         }
         return implode(', ', $in);
     }

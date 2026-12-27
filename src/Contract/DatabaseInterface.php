@@ -5,6 +5,8 @@
  * @license   MIT License; <https://opensource.org/licenses/MIT>
  */
 
+declare(strict_types=1);
+
 namespace JDZ\Database\Contract;
 
 /**
@@ -19,7 +21,7 @@ interface DatabaseInterface
      *
      * @throws  \JDZ\Database\Exception\DatabaseException
      */
-    public function connect();
+    public function connect(): void;
 
     /**
      * Check if database is connected
@@ -31,7 +33,7 @@ interface DatabaseInterface
     /**
      * Disconnect from database
      */
-    public function disconnect();
+    public function disconnect(): void;
 
     /**
      * Get the ID generated from the previous INSERT operation
@@ -61,9 +63,10 @@ interface DatabaseInterface
     /**
      * Execute the current query
      *
+     * @return  bool  Always true: a failure is an exception
      * @throws  \JDZ\Database\Exception\DatabaseException
      */
-    public function execute();
+    public function execute(): bool;
 
     /**
      * Get the current Query object
@@ -121,7 +124,7 @@ interface DatabaseInterface
      *
      * @return  mixed  Single value or null
      */
-    public function loadResult();
+    public function loadResult(): mixed;
 
     /**
      * Load a single object from the query result

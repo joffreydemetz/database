@@ -5,6 +5,8 @@
  * @license   MIT License; <https://opensource.org/licenses/MIT>
  */
 
+declare(strict_types=1);
+
 namespace JDZ\Database\Query;
 
 /**
@@ -34,9 +36,10 @@ trait LimitClause
     /**
      * Build the LIMIT and OFFSET clause
      *
+     * @param string $noLimit What goes in front of an OFFSET without a limit ('' for nothing)
      * @return string The LIMIT/OFFSET SQL clause
      */
-    protected function buildLimitClause(): string
+    protected function buildLimitClause(string $noLimit): string
     {
         $limit = max(0, $this->limit);
         $offset = max(0, $this->offset);
@@ -46,13 +49,12 @@ trait LimitClause
         }
 
         // on its own line like every other clause (2.3.0); an offset without a
-        // limit means "every row after it", MySQL's idiom for it (it was dropped)
-        $clause = PHP_EOL . 'LIMIT ' . (0 === $limit ? '18446744073709551615' : $limit);
+        // limit means "every row after it", which each server writes its own way
+        $parts = array_filter([
+            0 === $limit ? $noLimit : 'LIMIT ' . $limit,
+            0 === $offset ? '' : 'OFFSET ' . $offset,
+        ], static fn(string $part): bool => '' !== $part);
 
-        if ($offset > 0) {
-            $clause .= ' OFFSET ' . $offset;
-        }
-
-        return $clause;
+        return PHP_EOL . implode(' ', $parts);
     }
 }

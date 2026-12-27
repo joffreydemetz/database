@@ -7,6 +7,8 @@
  * the JDZ Database library capabilities across different drivers.
  */
 
+declare(strict_types=1);
+
 echo "╔═════════════════════════════════════════════════════════════════╗\n";
 echo "║------------- JDZ Database Library - Example Runner -------------║\n";
 echo "╚═════════════════════════════════════════════════════════════════╝\n\n";

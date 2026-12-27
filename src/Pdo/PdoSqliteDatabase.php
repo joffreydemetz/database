@@ -5,6 +5,8 @@
  * @license   MIT License; <https://opensource.org/licenses/MIT>
  */
 
+declare(strict_types=1);
+
 namespace JDZ\Database\Pdo;
 
 use JDZ\Database\Exception\DatabaseException;
@@ -17,8 +19,8 @@ use JDZ\Database\Pdo\PdoDatabase;
  */
 class PdoSqliteDatabase extends PdoDatabase
 {
-    public string $nullDate = '1970-01-01 00:00:00';
-    public string $nameQuote = '`';
+    public protected(set) string $nullDate = '1970-01-01 00:00:00';
+    public protected(set) string $nameQuote = '`';
 
     /**
      * SQLite driver over PDO: `dbname` is the file path, or `:memory:`.
@@ -44,11 +46,11 @@ class PdoSqliteDatabase extends PdoDatabase
      * Connect to SQLite database
      * SQLite uses file path as dbname
      */
-    public function connect()
+    public function connect(): void
     {
         if (!$this->sqlConn) {
             $this->connection = new PdoSqliteConnection(
-                $this->options['dbname'],  // File path for SQLite
+                $this->options['dbname'] ?? '',  // File path for SQLite
                 $this->options['user'] ?? '',
                 $this->options['pass'] ?? '',
             );
@@ -68,7 +70,7 @@ class PdoSqliteDatabase extends PdoDatabase
     public function escape(string $text, bool $extra = false): string
     {
         // SQLite uses '' for escaping single quotes
-        $text = str_replace("'", "''", (string) $text);
+        $text = str_replace("'", "''", $text);
 
         if ($extra) {
             $text = \addcslashes($text, '%_');

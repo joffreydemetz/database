@@ -8,6 +8,8 @@
  * see query_builder_example.php
  */
 
+declare(strict_types=1);
+
 require_once __DIR__ . '/bootstrap.php';
 
 use JDZ\Database\DatabaseFactory;
@@ -191,7 +193,8 @@ $db->setQuery("UPDATE #__posts SET title = :title
     WHERE #__posts.user_id = #__users.id AND #__users.email = :email")
     ->bindValue(':title', 'Post by John')
     ->bindValue(':email', 'john@example.com');
-$affected = $db->execute();
+$db->execute();
+$affected = $db->getAffectedRows();
 echo "14. UPDATE with JOIN - Rows affected: {$affected}\n";
 
 echo "\n=== DELETE EXAMPLES ===\n\n";
@@ -199,7 +202,8 @@ echo "\n=== DELETE EXAMPLES ===\n\n";
 // Example 15: Basic DELETE
 $db->setQuery("DELETE FROM #__posts WHERE status = :status")
     ->bindValue(':status', 'draft');
-$affected = $db->execute();
+$db->execute();
+$affected = $db->getAffectedRows();
 echo "15. Basic DELETE - Deleted {$affected} draft posts\n";
 
 echo "\n=== DATABASE INFO ===\n\n";

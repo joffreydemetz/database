@@ -5,6 +5,8 @@
  * @license   MIT License; <https://opensource.org/licenses/MIT>
  */
 
+declare(strict_types=1);
+
 namespace JDZ\Database\Pdo;
 
 use JDZ\Database\Connection;
@@ -50,7 +52,7 @@ class PdoConnection extends Connection
     /**
      * {@inheritDoc}
      */
-    public function connect(array $attrs = [])
+    public function connect(array $attrs = []): \PDO
     {
         if ($this->connection) {
             return $this->connection;
@@ -83,7 +85,7 @@ class PdoConnection extends Connection
     /**
      * {@inheritDoc}
      */
-    public function checkIfDriverAvailable()
+    public function checkIfDriverAvailable(): void
     {
         if (!\defined('\\PDO::ATTR_DRIVER_NAME')) {
             throw new DatabaseException('PDO connection is not available');

@@ -5,6 +5,8 @@
  * @license   MIT License; <https://opensource.org/licenses/MIT>
  */
 
+declare(strict_types=1);
+
 namespace JDZ\Database\Pdo;
 
 use JDZ\Database\Exception\DatabaseException;
@@ -14,8 +16,8 @@ use JDZ\Database\Exception\PrepareStatementFailureException;
 
 class PdoDatabase extends Database
 {
-    public string $nullDate = '1000-01-01 00:00:00';
-    public string $nameQuote = '`';
+    public protected(set) string $nullDate = '1000-01-01 00:00:00';
+    public protected(set) string $nameQuote = '`';
 
     /**
      * @var    \PDO|null
@@ -47,7 +49,7 @@ class PdoDatabase extends Database
         }
 
         // the same defaults as MysqliDatabase (2.3.0, D24: PDO ignored sqlModes)
-        if (empty($options['sqlModes']) && 'mysql' === ($options['driver'] ?? 'mysql')) {
+        if (empty($options['sqlModes']) && 'mysql' === $options['driver']) {
             $options['sqlModes'] = self::DEFAULT_SQL_MODES;
         }
 
@@ -55,7 +57,7 @@ class PdoDatabase extends Database
     }
 
     /** What MysqliDatabase applies too */
-    public const DEFAULT_SQL_MODES = [
+    public const array DEFAULT_SQL_MODES = [
         'STRICT_TRANS_TABLES',
         'ERROR_FOR_DIVISION_BY_ZERO',
         'NO_ENGINE_SUBSTITUTION',
@@ -64,12 +66,12 @@ class PdoDatabase extends Database
     /**
      * {@inheritDoc}
      */
-    public function connect()
+    public function connect(): void
     {
         if (!$this->sqlConn) {
             $this->connection = new PdoConnection(
                 $this->options['host'] ?? '',
-                $this->options['dbname'],
+                $this->options['dbname'] ?? '',
                 $this->options['user'] ?? '',
                 $this->options['pass'] ?? '',
             );
@@ -94,6 +96,18 @@ class PdoDatabase extends Database
                 $this->execute();
             }
         }
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    protected function noLimit(): string
+    {
+        return match ($this->options['driver']) {
+            'sqlite' => 'LIMIT -1',
+            'pgsql' => '',
+            default => parent::noLimit(),
+        };
     }
 
     /**
@@ -128,7 +142,7 @@ class PdoDatabase extends Database
      */
     public function escape(string $text, bool $extra = false): string
     {
-        $text = str_replace("'", "''", (string) $text);
+        $text = str_replace("'", "''", $text);
         // MySQL's escape sequences (addcslashes() wrote NUL and Ctrl-Z as octal, which MySQL misreads)
         $text = strtr($text, ["\0" => '\\0', "\n" => '\\n', "\r" => '\\r', '\\' => '\\\\', "\x1a" => '\\Z']);
 

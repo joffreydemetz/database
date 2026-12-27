@@ -5,6 +5,8 @@
  * @license   MIT License; <https://opensource.org/licenses/MIT>
  */
 
+declare(strict_types=1);
+
 namespace JDZ\Database\Query;
 
 use JDZ\Database\Query\Query;
@@ -26,11 +28,6 @@ class InsertQuery extends Query
     protected array $columns = [];
     protected array $values = [];
     protected array $set = [];
-    /**
-     * @deprecated since 2.4.0, removed in 3.0.0: stored but never used (assignments are joined with a comma)
-     */
-    protected string $setGlue = ',';
-
     /**
      * Convert the query to a SQL string
      */
@@ -87,12 +84,9 @@ class InsertQuery extends Query
      * Set column assignments (INSERT ... SET syntax)
      *
      * @param  array|string  $conditions  One assignment (`a = 1`) or a list of them
-     * @param  string        $glue        Ignored: assignments are always joined with a comma
-     *                                    (deprecated since 2.4.0, removed in 3.0.0)
      */
-    public function set(array|string $conditions, string $glue = ','): static
+    public function set(array|string $conditions): static
     {
-        $this->setGlue = strtoupper($glue);
         $this->set = array_merge($this->set, is_array($conditions) ? $conditions : [$conditions]);
         return $this;
     }

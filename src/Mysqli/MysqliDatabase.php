@@ -5,6 +5,8 @@
  * @license   MIT License; <https://opensource.org/licenses/MIT>
  */
 
+declare(strict_types=1);
+
 namespace JDZ\Database\Mysqli;
 
 use JDZ\Database\Database;
@@ -15,9 +17,9 @@ use JDZ\Database\Exception\ExecutionFailureException;
 
 class MysqliDatabase extends Database
 {
-    public string $nullDate = '1000-01-01 00:00:00';
-    public string $nameQuote = '`';
-    public bool $mariadb = false;
+    public protected(set) string $nullDate = '1000-01-01 00:00:00';
+    public protected(set) string $nameQuote = '`';
+    public protected(set) bool $mariadb = false;
 
     /**
      * @var    \mysqli|null
@@ -50,12 +52,12 @@ class MysqliDatabase extends Database
     /**
      * {@inheritDoc}
      */
-    public function connect()
+    public function connect(): void
     {
         if (!$this->sqlConn) {
             $this->connection = new MysqliConnection(
                 $this->options['host'] ?? 'localhost',
-                $this->options['dbname'],
+                $this->options['dbname'] ?? '',
                 $this->options['user'] ?? '',
                 $this->options['pass'] ?? '',
             );
@@ -100,8 +102,10 @@ class MysqliDatabase extends Database
     /**
      * {@inheritDoc}
      */
-    public function disconnect()
+    public function disconnect(): void
     {
+        $this->statement = null;
+
         if ($this->sqlConn) {
             $this->sqlConn->close();
         }
@@ -116,7 +120,8 @@ class MysqliDatabase extends Database
     {
         $this->connect();
 
-        return $this->sqlConn->insert_id;
+        // a string above PHP_INT_MAX
+        return (int) $this->sqlConn->insert_id;
     }
 
     /**
@@ -126,7 +131,7 @@ class MysqliDatabase extends Database
     {
         $this->connect();
 
-        $result = $this->sqlConn->real_escape_string((string) $text);
+        $result = $this->sqlConn->real_escape_string($text);
 
         if (true === $extra) {
             $result = \addcslashes($result, '%_');

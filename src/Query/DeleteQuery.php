@@ -5,8 +5,11 @@
  * @license   MIT License; <https://opensource.org/licenses/MIT>
  */
 
+declare(strict_types=1);
+
 namespace JDZ\Database\Query;
 
+use JDZ\Database\Contract\LimitQueryInterface;
 use JDZ\Database\Contract\WhereQueryInterface;
 use JDZ\Database\Query\Query;
 use JDZ\Database\Query\JoinClause;
@@ -24,7 +27,7 @@ use JDZ\Database\Query\LimitClause;
  * - ORDER BY
  * - LIMIT
  */
-class DeleteQuery extends Query implements WhereQueryInterface
+class DeleteQuery extends Query implements WhereQueryInterface, LimitQueryInterface
 {
     use WhereClause;
     use JoinClause;
@@ -34,9 +37,9 @@ class DeleteQuery extends Query implements WhereQueryInterface
     protected array $from = [];
 
     /**
-     * Convert the query to a SQL string
+     * {@inheritDoc}
      */
-    public function toString(): string
+    public function toString(string $noLimit = self::NO_LIMIT): string
     {
         $query = 'DELETE';
 
@@ -47,7 +50,7 @@ class DeleteQuery extends Query implements WhereQueryInterface
         $query .= $this->buildJoinClause();
         $query .= $this->buildWhereClause();
         $query .= $this->buildOrderClause();
-        $query .= $this->buildLimitClause();
+        $query .= $this->buildLimitClause($noLimit);
 
         return $query;
     }

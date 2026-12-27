@@ -5,6 +5,8 @@
  * @license   MIT License; <https://opensource.org/licenses/MIT>
  */
 
+declare(strict_types=1);
+
 namespace JDZ\Database\Exception;
 
 class DatabaseException extends \RuntimeException
@@ -17,7 +19,7 @@ class DatabaseException extends \RuntimeException
      * @param  string  $sql  The SQL text
      * @return $this
      */
-    public function setSql(string $sql)
+    public function setSql(string $sql): static
     {
         $this->sql = $sql;
         return $this;

@@ -1,10 +1,10 @@
 # JDZ Database
 
-A developer-friendly database abstraction layer for PHP 8.2+ applications.
+A developer-friendly database abstraction layer for PHP 8.5+ applications.
 
 **Unified Interface** - Write once, run anywhere. Switch between MySQL, PostgreSQL, and SQLite without changing your code.
 
-**Type-Safe** - Built with PHP 8.2+ features including enums and typed properties (`strict_types` comes with 3.0.0).
+**Type-Safe** - Strict types, typed properties and return types everywhere, enums for the fetch modes and the parameter types.
 
 **Developer-Friendly** - Fluent query builder, intuitive methods, and comprehensive error handling make database operations straightforward.
 
@@ -19,7 +19,7 @@ composer require jdz/database
 ```
 
 ## Requirements
-- PHP 8.2 or higher, tested on 8.2 to 8.6. Version 3.0.0 will require PHP 8.5: see [UPGRADE.md](UPGRADE.md).
+- PHP 8.5 or higher, tested on 8.5 and 8.6. On PHP 8.2 to 8.4, use the 2.4 line (`^2.4`), which still gets fixes: see [UPGRADE.md](UPGRADE.md).
 
 **Required Extensions (install as needed)**
 - `ext-pdo` - PDO extension (core requirement for PDO-based drivers)
@@ -90,7 +90,7 @@ leave it empty to fall back to the explicit `driver` + nested config.
 
 ### Connection Options (MySQL, PostgreSQL)
 - **host** - Database server hostname (default: localhost)
-- **port** - Server port (default: 3306 for MySQL, 5432 for PostgreSQL)
+- **port** - Server port (default: 3306 for MySQL, 5432 for PostgreSQL). A string holding a number is accepted (environment variable, DSN query string)
 - **dbname** - Database name to connect to
 - **user** - Database username
 - **pass** - Database password
@@ -104,6 +104,9 @@ leave it empty to fall back to the explicit `driver` + nested config.
 - **sqlModes** - Array of SQL modes set on the session at connect time. Default on both drivers:
   `STRICT_TRANS_TABLES, ERROR_FOR_DIVISION_BY_ZERO, NO_ENGINE_SUBSTITUTION` (an empty array means the
   default; since 2.3.0 the PDO driver applies them too — it used to leave the server's own modes).
+
+The options are read once, by the constructor. `tablePrefix`, `nullDate`, `nameQuote`, `dateFormat` and
+`lastQueryStr` can be read on the driver, not written.
 
 ## Supported Database Drivers
 
@@ -186,6 +189,10 @@ Use `#__` as a placeholder in table names, which gets replaced with your configu
 ***UpdateQuery*** Builds UPDATE statements with SET clause for field updates. Supports WHERE conditions for targeting specific rows, JOIN for updating based on related tables, ORDER BY for controlling update order, and LIMIT for restricting update count. All values support parameter binding.
 
 ***DeleteQuery*** Creates DELETE statements with WHERE conditions for row targeting, JOIN support for deleting based on related tables, ORDER BY for deletion order control, and LIMIT for restricting deletion count. Ensures safe deletions through parameter binding.
+
+***Offset without a limit*** `setLimit(0, 20)` skips the first 20 rows. The driver writes it for its server:
+`LIMIT 18446744073709551615 OFFSET 20` on MySQL and MariaDB, `LIMIT -1 OFFSET 20` on SQLite, `OFFSET 20` on
+PostgreSQL. A query cast to a string (a sub-query you place yourself) has the MySQL form.
 
 ***UnionQuery*** Combines multiple SELECT queries using UNION (remove duplicates) or UNION ALL (keep duplicates). Each subquery can be a SelectQuery object or raw SQL string. Supports ORDER BY and LIMIT on the combined result set. Useful for merging data from multiple tables or queries.
 
@@ -327,6 +334,7 @@ The generated SQL changes; every consumer runs it. In order of impact:
   out-of-range or truncated write instead of adjusting it: run a staging day before production.
 - **`LIMIT` on its own line** (`PHP_EOL`, like every clause) — byte-different SQL, same result.
   `setLimit(0, 20)` (an offset without a limit) now renders `LIMIT 18446744073709551615 OFFSET 20`
+  (since 3.0.0 only on MySQL: each driver writes its own form)
   (MySQL's idiom for "every row after"); it used to be dropped. That form is MySQL only: SQLite rejects
   it, so outside MySQL pass a limit with the offset. In 3.0.0 each driver renders its own.
 - **A changed WHERE glue throws** (`QueryException`): `->where('a', 'OR')->where('b', 'AND')` used to glue

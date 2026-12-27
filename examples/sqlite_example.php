@@ -1,5 +1,7 @@
 <?php
 
+
+declare(strict_types=1);
 require_once __DIR__ . '/bootstrap.php';
 
 use JDZ\Database\DatabaseFactory;
@@ -185,7 +187,8 @@ $db->setQuery("UPDATE #__posts SET status = :status, title = :title
     ->bindValue(':title', 'Updated Post Title')
     ->bindValue(':userId', $userId1)
     ->bindValue(':oldStatus', 'draft');
-$affected = $db->execute();
+$db->execute();
+$affected = $db->getAffectedRows();
 echo "16. UPDATE multiple fields - Rows affected: {$affected}\n";
 
 // Example 17: UPDATE with JOIN (SQLite syntax)
@@ -194,7 +197,8 @@ $db->setQuery("UPDATE #__posts
     WHERE user_id IN (SELECT id FROM #__users WHERE email = :email)")
     ->bindValue(':title', 'Post by John')
     ->bindValue(':email', 'john@example.com');
-$affected = $db->execute();
+$db->execute();
+$affected = $db->getAffectedRows();
 echo "17. UPDATE with subquery - Rows affected: {$affected}\n";
 
 echo "\n=== DELETE EXAMPLES ===\n\n";
@@ -202,21 +206,24 @@ echo "\n=== DELETE EXAMPLES ===\n\n";
 // Example 18: Basic DELETE
 $db->setQuery("DELETE FROM #__posts WHERE status = :status")
     ->bindValue(':status', 'draft');
-$affected = $db->execute();
+$db->execute();
+$affected = $db->getAffectedRows();
 echo "18. Basic DELETE - Deleted {$affected} draft posts\n";
 
 // Example 19: DELETE with multiple WHERE conditions
 $db->setQuery("DELETE FROM #__users WHERE id > :maxId AND email LIKE :pattern")
     ->bindValue(':maxId', 1000)
     ->bindValue(':pattern', '%test%');
-$affected = $db->execute();
+$db->execute();
+$affected = $db->getAffectedRows();
 echo "19. DELETE with multiple WHERE - Deleted {$affected} test users\n";
 
 // Example 20: DELETE with subquery (SQLite syntax)
 $db->setQuery("DELETE FROM #__posts 
     WHERE user_id IN (SELECT id FROM #__users WHERE name LIKE :pattern)")
     ->bindValue(':pattern', '%Test%');
-$affected = $db->execute();
+$db->execute();
+$affected = $db->getAffectedRows();
 echo "20. DELETE with subquery - Deleted {$affected} posts\n";
 
 // Get table list (SQLite)

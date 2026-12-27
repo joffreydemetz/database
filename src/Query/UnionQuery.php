@@ -5,8 +5,11 @@
  * @license   MIT License; <https://opensource.org/licenses/MIT>
  */
 
+declare(strict_types=1);
+
 namespace JDZ\Database\Query;
 
+use JDZ\Database\Contract\LimitQueryInterface;
 use JDZ\Database\Query\Query;
 use JDZ\Database\Query\SelectQuery;
 use JDZ\Database\Query\OrderClause;
@@ -26,7 +29,7 @@ use JDZ\Database\Query\LimitClause;
  *       ->addQuery("SELECT id, name FROM guests");        // UNION ALL
  * ```
  */
-class UnionQuery extends Query
+class UnionQuery extends Query implements LimitQueryInterface
 {
     use OrderClause;
     use LimitClause;
@@ -38,9 +41,9 @@ class UnionQuery extends Query
     protected array $queries = [];
 
     /**
-     * Convert the UNION query to a SQL string
+     * {@inheritDoc}
      */
-    public function toString(): string
+    public function toString(string $noLimit = self::NO_LIMIT): string
     {
         if (empty($this->queries)) {
             return '';
@@ -65,7 +68,7 @@ class UnionQuery extends Query
         $query .= $this->buildOrderClause();
 
         // LIMIT/OFFSET clause
-        $query .= $this->buildLimitClause();
+        $query .= $this->buildLimitClause($noLimit);
 
         return $query;
     }

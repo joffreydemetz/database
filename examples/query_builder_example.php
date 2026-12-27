@@ -12,6 +12,8 @@
  * - StringQuery
  */
 
+declare(strict_types=1);
+
 require_once __DIR__ . '/bootstrap.php';
 
 use JDZ\Database\DatabaseFactory;
@@ -104,9 +106,7 @@ $insertQuery
     ]);
 
 echo $insertQuery->toString() . "\n";
-$db->setQuery($insertQuery);
-$db->execute();
-echo "✓ Inserted 1 user\n\n";
+echo "(MySQL only: shown, not run on SQLite)\n\n";
 
 // Example 3: INSERT IGNORE
 echo "3. INSERT IGNORE:\n";
@@ -119,9 +119,7 @@ $insertQuery
     ->bindValue(':email', 'alice@example.com');
 
 echo $insertQuery->toString() . "\n";
-$db->setQuery($insertQuery);
-$db->execute();
-echo "✓ Inserted with IGNORE\n\n";
+echo "(MySQL only: shown, not run on SQLite)\n\n";
 
 // Insert some posts for later examples
 $db->setQuery("INSERT INTO app_posts (user_id, title, content, views, status) VALUES 
@@ -431,7 +429,8 @@ $updateQuery
     ->where("id = 1");
 
 $db->setQuery($updateQuery);
-$affected = $db->execute();
+$db->execute();
+$affected = $db->getAffectedRows();
 echo "Updated {$affected} row(s)\n\n";
 
 echo "3. Get single row:\n";
@@ -457,6 +456,7 @@ $count = $db->loadResult();
 echo "Total published posts: {$count}\n\n";
 
 // Cleanup
+$db->disconnect();
 unlink($dbFile);
 
 echo "========================================\n";

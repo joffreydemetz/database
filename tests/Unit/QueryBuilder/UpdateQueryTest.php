@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace JDZ\Database\Tests\Unit\QueryBuilder;
 
 use JDZ\Database\Query\UpdateQuery;

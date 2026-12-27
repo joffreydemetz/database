@@ -5,8 +5,11 @@
  * @license   MIT License; <https://opensource.org/licenses/MIT>
  */
 
+declare(strict_types=1);
+
 namespace JDZ\Database\Query;
 
+use JDZ\Database\Contract\LimitQueryInterface;
 use JDZ\Database\Contract\WhereQueryInterface;
 use JDZ\Database\Query\Query;
 use JDZ\Database\Query\JoinClause;
@@ -28,7 +31,7 @@ use JDZ\Database\Query\LimitClause;
  * - UNION operations
  * - LIMIT/OFFSET
  */
-class SelectQuery extends Query implements WhereQueryInterface
+class SelectQuery extends Query implements WhereQueryInterface, LimitQueryInterface
 {
     use WhereClause;
     use JoinClause;
@@ -41,9 +44,9 @@ class SelectQuery extends Query implements WhereQueryInterface
     protected array $having = [];
 
     /**
-     * Convert the query to a SQL string
+     * {@inheritDoc}
      */
-    public function toString(): string
+    public function toString(string $noLimit = self::NO_LIMIT): string
     {
         $query = '';
 
@@ -77,7 +80,7 @@ class SelectQuery extends Query implements WhereQueryInterface
         $query .= $this->buildOrderClause();
 
         // LIMIT/OFFSET clause
-        $query .= $this->buildLimitClause();
+        $query .= $this->buildLimitClause($noLimit);
 
         return $query;
     }

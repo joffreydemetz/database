@@ -5,6 +5,8 @@
  * @license   MIT License; <https://opensource.org/licenses/MIT>
  */
 
+declare(strict_types=1);
+
 namespace JDZ\Database\Mysqli;
 
 use JDZ\Database\Connection;
@@ -20,7 +22,7 @@ class MysqliConnection extends Connection
     /**
      * {@inheritDoc}
      */
-    public function connect(array $attrs = [])
+    public function connect(array $attrs = []): \mysqli
     {
         if ($this->connection) {
             return $this->connection;
@@ -50,7 +52,7 @@ class MysqliConnection extends Connection
     /**
      * {@inheritDoc}
      */
-    public function checkIfDriverAvailable()
+    public function checkIfDriverAvailable(): void
     {
         if (!function_exists('mysqli_connect')) {
             throw new DatabaseException('MySQLi connection is not available');

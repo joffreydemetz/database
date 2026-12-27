@@ -8,6 +8,8 @@
  * see query_builder_example.php
  */
 
+declare(strict_types=1);
+
 require_once __DIR__ . '/bootstrap.php';
 
 use JDZ\Database\DatabaseFactory;
@@ -196,7 +198,8 @@ $db->setQuery("UPDATE #__posts SET status = :status, title = :title WHERE user_i
     ->bindValue(':status', 'published')
     ->bindValue(':title', 'Updated Title')
     ->bindValue(':userId', $userId1);
-$affected = $db->execute();
+$db->execute();
+$affected = $db->getAffectedRows();
 echo "14. UPDATE multiple fields - Rows affected: {$affected}\n";
 
 echo "\n=== DELETE EXAMPLES ===\n\n";
@@ -204,7 +207,8 @@ echo "\n=== DELETE EXAMPLES ===\n\n";
 // Example 15: Basic DELETE
 $db->setQuery("DELETE FROM #__posts WHERE status = :status")
     ->bindValue(':status', 'draft');
-$affected = $db->execute();
+$db->execute();
+$affected = $db->getAffectedRows();
 echo "15. Basic DELETE - Deleted {$affected} draft posts\n";
 
 echo "\n=== DATABASE INFO ===\n\n";
@@ -236,9 +240,9 @@ $profiles = $db->showProfiles();
 if ($profiles) {
     echo "Query profiles:\n";
     foreach ($profiles as $profile) {
-        echo "Query ID: {$profile['Query_ID']}\n";
-        echo "Duration: {$profile['Duration']} seconds\n";
-        echo "Query: {$profile['Query']}\n\n";
+        echo "Query ID: {$profile->Query_ID}\n";
+        echo "Duration: {$profile->Duration} seconds\n";
+        echo "Query: {$profile->Query}\n\n";
     }
 }
 

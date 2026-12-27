@@ -1,11 +1,14 @@
 <?php
 
+declare(strict_types=1);
+
 namespace JDZ\Database\Tests\Integration;
 
 use JDZ\Database\Contract\QueryInterface;
 use JDZ\Database\Pdo\PdoSqliteDatabase;
 use JDZ\Database\Query\SelectQuery;
 use JDZ\Database\Query\StringQuery;
+use JDZ\Database\Tests\Fixtures\TypedRow;
 use JDZ\Database\Tests\Fixtures\UserRow;
 use JDZ\Database\Tests\TestCase;
 
@@ -290,5 +293,55 @@ class DatabaseBehaviourTest extends TestCase
 
         $this->assertSame($query, $this->db->getQuery());
         $this->assertSame(3, $this->db->loadResult());
+    }
+
+    // ------------------------------------------------------------ 3.0.0
+
+    public function testExecuteAnswersTrue(): void
+    {
+        $this->db->setQuery("UPDATE #__users SET age = 31 WHERE name = 'Ann'");
+
+        $this->assertTrue($this->db->execute());
+    }
+
+    public function testNumbersAndBooleansAreQuotedAsText(): void
+    {
+        $this->assertSame("'1', '2.5', 'x', '1', ''", $this->db->valuesToString([1, 2.5, 'x', true, false]));
+        $this->assertTrue($this->db->recordExists('#__users', ['age' => 25, 'name' => 'Bob']));
+        $this->assertFalse($this->db->recordExists('#__users', ['age' => 26]));
+    }
+
+    public function testAnOffsetWithoutALimitSkipsTheFirstRows(): void
+    {
+        $this->db->setQuery((new SelectQuery())->select('name')->from('#__users')->order('id')->setLimit(0, 1));
+
+        $this->assertSame(['Bob', 'Cid'], $this->db->loadColumn());
+        $this->assertStringEndsWith('LIMIT -1 OFFSET 1', $this->db->lastQueryStr);
+    }
+
+    public function testRowsKeyedByTheFirstColumn(): void
+    {
+        $this->db->setQuery('SELECT id, name FROM #__users ORDER BY id DESC');
+
+        $this->assertSame([3 => [3, 'Cid'], 2 => [2, 'Bob'], 1 => [1, 'Ann']], $this->db->loadRowList('0'));
+    }
+
+    public function testATypedRowClassIsFilled(): void
+    {
+        $this->db->setQuery("SELECT '7' AS id, '12.50' AS price, 1 AS active, 99 AS code, 'n' AS note");
+
+        $this->assertSame([7, 12.5, true, '99', 'n'], $this->db->loadObject(TypedRow::class)->values());
+    }
+
+    public function testDisconnectClosesTheConnectionAfterAQuery(): void
+    {
+        $this->assertSame(3, $this->scalar('SELECT COUNT(*) FROM #__users'));
+        $handle = \WeakReference::create((new \ReflectionProperty($this->db, 'sqlConn'))->getValue($this->db));
+
+        $this->db->disconnect();
+
+        $this->assertNull($handle->get(), 'the PDO handle is still held');
+        $this->assertFalse($this->db->connected());
+        $this->assertSame(0, $this->db->getNumRows());
     }
 }

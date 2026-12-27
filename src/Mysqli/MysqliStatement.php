@@ -5,6 +5,8 @@
  * @license   MIT License; <https://opensource.org/licenses/MIT>
  */
 
+declare(strict_types=1);
+
 namespace JDZ\Database\Mysqli;
 
 use JDZ\Database\Exception\ExecutionFailureException;
@@ -43,29 +45,25 @@ class MysqliStatement implements StatementInterface
 
     /**
      * Column names from the executed statement.
-     *
-     * @var    array|bool|null
+ (false for a query without a result set).
      */
-    protected $columnNames;
+    protected array|false|null $columnNames = null;
 
     /**
      * The database connection resource.
-     *
-     * @var    \mysqli
      */
-    protected mixed $connection;
+    protected \mysqli $connection;
 
     /**
      * The default fetch mode for the statement.
-     *
-     * @var    int
+ (a FetchMode value).
      */
-    protected $defaultFetchStyle = FetchMode::MIXED;
+    protected int $defaultFetchStyle = FetchMode::MIXED->value;
 
     /**
-     * @var    string
+     * The SQL as given, with its named parameters.
      */
-    protected $query;
+    protected string $query;
 
     /**
      * The row class of FetchMode::CUSTOM_OBJECT.
@@ -79,31 +77,23 @@ class MysqliStatement implements StatementInterface
 
     /**
      * Internal tracking flag to set whether there is a result set available for processing
-     *
-     * @var    bool
      */
-    private $result = false;
+    private bool $result = false;
 
     /**
      * Values which have been bound to the rows of each result set.
-     *
-     * @var    array
      */
-    protected $rowBindedValues;
+    protected array $rowBindedValues = [];
 
     /**
      * The prepared statement.
-     *
-     * @var    \mysqli_stmt
      */
-    protected $statement;
+    protected \mysqli_stmt $statement;
 
     /**
      * Bound parameter types.
-     *
-     * @var    array
      */
-    protected $typesKeyMapping;
+    protected array $typesKeyMapping = [];
 
     /**
      * @throws  PrepareStatementFailureException
@@ -115,11 +105,13 @@ class MysqliStatement implements StatementInterface
 
         $query = $this->prepareParameterKeyMapping($query);
 
-        $this->statement = $connection->prepare($query);
+        $statement = $connection->prepare($query);
 
-        if (!$this->statement) {
+        if (!$statement) {
             throw new PrepareStatementFailureException($this->connection->error, $this->connection->errno);
         }
+
+        $this->statement = $statement;
     }
 
     /**
@@ -238,7 +230,7 @@ class MysqliStatement implements StatementInterface
     /**
      * {@inheritDoc}
      */
-    public function bindParam(string|int $parameter, &$variable, string|int|ParamType $dataType = ParamType::STR, ?int $length = null, array $driverOptions = []): bool
+    public function bindParam(string|int $parameter, mixed &$variable, string|int|ParamType $dataType = ParamType::STR, ?int $length = null, array $driverOptions = []): bool
     {
         // Normalize parameter key - check if we need to add ':' prefix for named parameters
         $key = $parameter;
@@ -269,7 +261,7 @@ class MysqliStatement implements StatementInterface
      */
     public function errorCode(): int
     {
-        return (int) $this->statement->errno;
+        return $this->statement->errno;
     }
 
     /**
@@ -321,12 +313,12 @@ class MysqliStatement implements StatementInterface
         try {
             if (!$this->statement->execute()) {
                 $e = new ExecutionFailureException($this->statement->error, $this->statement->errno);
-                $e->setSql((string) $this->query);
+                $e->setSql($this->query);
                 throw $e;
             }
         } catch (\Throwable $e) {
             throw (new ExecutionFailureException($e->getMessage(), (int) $e->getCode(), $e))
-                ->setSql((string) $this->query);
+                ->setSql($this->query);
         }
 
         if (null === $this->columnNames) {
@@ -370,7 +362,7 @@ class MysqliStatement implements StatementInterface
     /**
      * {@inheritDoc}
      */
-    public function fetch(?int $fetchStyle = null, int $cursorOffset = 0)
+    public function fetch(?int $fetchStyle = null, int $cursorOffset = 0): mixed
     {
         if (!$this->result) {
             return false;
@@ -378,7 +370,7 @@ class MysqliStatement implements StatementInterface
 
         $fetchStyle = $fetchStyle ?: $this->defaultFetchStyle;
 
-        if ($fetchStyle === FetchMode::COLUMN->value || $fetchStyle === FetchMode::COLUMN) {
+        if ($fetchStyle === FetchMode::COLUMN->value) {
             return $this->fetchColumn();
         }
 
@@ -392,8 +384,7 @@ class MysqliStatement implements StatementInterface
             throw new \RuntimeException($this->statement->error, $this->statement->errno);
         }
 
-        // Handle both enum cases and int values
-        $mode = is_int($fetchStyle) ? FetchMode::tryFrom($fetchStyle) : $fetchStyle;
+        $mode = FetchMode::tryFrom($fetchStyle);
 
         switch ($mode) {
             case FetchMode::NUMERIC:
@@ -425,7 +416,7 @@ class MysqliStatement implements StatementInterface
      * @param  int  $columnIndex  0-based column index
      * @return mixed  The value, null for a missing column, false when there is no row left
      */
-    public function fetchColumn(int $columnIndex = 0)
+    public function fetchColumn(int $columnIndex = 0): mixed
     {
         $row = $this->fetch(FetchMode::NUMERIC->value);
 
@@ -442,10 +433,10 @@ class MysqliStatement implements StatementInterface
     public function rowCount(): int
     {
         if (false === $this->columnNames) {
-            return $this->statement->affected_rows;
+            return (int) $this->statement->affected_rows;
         }
 
-        return $this->statement->num_rows;
+        return (int) $this->statement->num_rows;
     }
 
     /**
@@ -454,7 +445,7 @@ class MysqliStatement implements StatementInterface
      * With FetchMode::CUSTOM_OBJECT, $args are the class name and its constructor
      * arguments, as for \PDOStatement::setFetchMode(\PDO::FETCH_CLASS, ...).
      */
-    public function setFetchMode(int $fetchMode, ...$args): void
+    public function setFetchMode(int $fetchMode, mixed ...$args): void
     {
         $this->defaultFetchStyle = $fetchMode;
 
@@ -466,18 +457,22 @@ class MysqliStatement implements StatementInterface
 
     /**
      * Build a row object as \PDO::FETCH_CLASS does: the columns are assigned
-     * first, in the class scope, then the constructor runs.
+     * first, in the class scope, then the constructor runs. The declared properties go
+     * through reflection, which converts to the property's type as PDO does (a DECIMAL is
+     * read as a string); assigning them here would be a TypeError under strict_types.
      */
     private function hydrate(array $row): object
     {
         $class  = new \ReflectionClass($this->fetchClass);
         $object = $class->newInstanceWithoutConstructor();
 
-        (function (array $row): void {
-            foreach ($row as $name => $value) {
-                $this->$name = $value;
+        foreach ($row as $name => $value) {
+            if ($class->hasProperty($name)) {
+                $class->getProperty($name)->setValue($object, $value);
+            } else {
+                $object->$name = $value;
             }
-        })->call($object, $row);
+        }
 
         if ($constructor = $class->getConstructor()) {
             $constructor->invokeArgs($object, $this->fetchClassArgs);
@@ -521,7 +516,7 @@ class MysqliStatement implements StatementInterface
 
         // Convert PDO integer constant to MySQLi type string
         if (!isset($this->parameterTypeMapping[$typeValue])) {
-            throw new \InvalidArgumentException(sprintf('Unsupported parameter type `%s`', $type));
+            throw new \InvalidArgumentException(sprintf('Unsupported parameter type `%s`', $typeValue));
         }
 
         return $this->parameterTypeMapping[$typeValue];

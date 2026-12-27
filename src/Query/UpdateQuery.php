@@ -5,8 +5,11 @@
  * @license   MIT License; <https://opensource.org/licenses/MIT>
  */
 
+declare(strict_types=1);
+
 namespace JDZ\Database\Query;
 
+use JDZ\Database\Contract\LimitQueryInterface;
 use JDZ\Database\Contract\WhereQueryInterface;
 use JDZ\Database\Query\Query;
 use JDZ\Database\Query\JoinClause;
@@ -25,7 +28,7 @@ use JDZ\Database\Query\LimitClause;
  * - ORDER BY
  * - LIMIT
  */
-class UpdateQuery extends Query implements WhereQueryInterface
+class UpdateQuery extends Query implements WhereQueryInterface, LimitQueryInterface
 {
     use WhereClause;
     use JoinClause;
@@ -36,14 +39,9 @@ class UpdateQuery extends Query implements WhereQueryInterface
     protected bool $ignore = false;
     protected array $set = [];
     /**
-     * @deprecated since 2.4.0, removed in 3.0.0: stored but never used (assignments are joined with a comma)
+     * {@inheritDoc}
      */
-    protected string $setGlue = ',';
-
-    /**
-     * Convert the query to a SQL string
-     */
-    public function toString(): string
+    public function toString(string $noLimit = self::NO_LIMIT): string
     {
         $query = 'UPDATE' . ($this->ignore ? ' IGNORE' : '') . ' ' . implode(', ', $this->tables);
 
@@ -55,7 +53,7 @@ class UpdateQuery extends Query implements WhereQueryInterface
 
         $query .= $this->buildWhereClause();
         $query .= $this->buildOrderClause();
-        $query .= $this->buildLimitClause();
+        $query .= $this->buildLimitClause($noLimit);
 
         return $query;
     }
@@ -77,12 +75,9 @@ class UpdateQuery extends Query implements WhereQueryInterface
      * Set the column assignments
      *
      * @param  array|string  $conditions  One assignment (`a = 1`) or a list of them
-     * @param  string        $glue        Ignored: assignments are always joined with a comma
-     *                                    (deprecated since 2.4.0, removed in 3.0.0)
      */
-    public function set(array|string $conditions, string $glue = ','): static
+    public function set(array|string $conditions): static
     {
-        $this->setGlue = strtoupper($glue);
         $this->set = array_merge($this->set, is_array($conditions) ? $conditions : [$conditions]);
         return $this;
     }

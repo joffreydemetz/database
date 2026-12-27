@@ -2,6 +2,22 @@
 
 All notable changes to `jdz/database`. Versions follow [semantic versioning](https://semver.org/).
 
+## 3.0.0 (2026-12-27)
+
+PHP >= 8.5, tested on 8.5 and 8.6. The 2.4 line stays open for fixes on PHP 8.2 to 8.4. How to move: [UPGRADE.md](UPGRADE.md).
+
+- **Changed**: an offset without a limit is written for the server: `LIMIT -1 OFFSET n` on SQLite, `OFFSET n` on PostgreSQL, unchanged on MySQL. 2.x sent the MySQL form everywhere, and SQLite refused it. New `Contract\LimitQueryInterface`.
+- **Changed**: return types on every method, in the interfaces too. `execute()` returns `true` (it returned nothing, so `if (!$db->execute())` was always true); a failure is still a `DatabaseException`.
+- **Changed**: `tablePrefix`, `nullDate`, `nameQuote`, `dateFormat` and `lastQueryStr` (and `mariadb` on MySQLi) are read-only outside the driver.
+- **Removed**: `Database::$limit`, `$offset`, `$errorNum`, `$errorMsg`; the `$glue` argument of `InsertQuery::set()` and `UpdateQuery::set()`, and `$setGlue`.
+- **Fixed**: `disconnect()` closes the connection after a query; the last statement kept it open (on Windows a SQLite file could not be deleted).
+- **Fixed**: `loadRowList('0')` keys the rows by their first column; the key was ignored.
+- **Fixed**: a connection without `dbname` throws the `DatabaseException` it announces; it was a warning and a `TypeError`. A port that is not a number throws a `DatabaseException`.
+- `recordExists()` and `valuesToString()` take numbers and booleans explicitly.
+- `declare(strict_types=1)` in every file. The options still accept a number for a string (a numeric password) and a string for the port.
+- Examples repaired: they printed the result of `execute()` as a row count, and two of them stopped on an error.
+- Development: PHPUnit 13, PER-CS formatting.
+
 ## 2.4.0 (2026-12-19)
 
 PHP 8.2 to 8.6 compatibility; still `php >=8.2`. Read [UPGRADE.md](UPGRADE.md) for what 3.0.0 changes.

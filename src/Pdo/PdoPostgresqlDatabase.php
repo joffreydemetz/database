@@ -5,6 +5,8 @@
  * @license   MIT License; <https://opensource.org/licenses/MIT>
  */
 
+declare(strict_types=1);
+
 namespace JDZ\Database\Pdo;
 
 use JDZ\Database\Exception\DatabaseException;
@@ -17,8 +19,8 @@ use JDZ\Database\Pdo\PdoDatabase;
  */
 class PdoPostgresqlDatabase extends PdoDatabase
 {
-    public string $nullDate = '1970-01-01 00:00:00';
-    public string $nameQuote = '"';
+    public protected(set) string $nullDate = '1970-01-01 00:00:00';
+    public protected(set) string $nameQuote = '"';
 
     /**
      * PostgreSQL driver over PDO; `port` defaults to 5432.
@@ -44,7 +46,7 @@ class PdoPostgresqlDatabase extends PdoDatabase
         // pg_escape_string() semantics under standard_conforming_strings = on
         // (the default since 9.1): the quote is doubled, a backslash is a plain
         // character (2.3.0 — it used to be doubled, which broke every backslash)
-        $text = str_replace("'", "''", (string) $text);
+        $text = str_replace("'", "''", $text);
 
         if ($extra) {
             $text = \addcslashes($text, '%_');

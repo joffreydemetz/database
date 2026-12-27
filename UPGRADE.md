@@ -2,45 +2,59 @@
 
 ## From 2.x to 3.0.0
 
-3.0.0 requires **PHP 8.5**. Until you move, stay on `^2.4`: 2.4.0 runs on PHP 8.2 to 8.6 without a
-deprecation and keeps receiving fixes on the `2.4` branch.
+3.0.0 requires **PHP 8.5** and runs on 8.6. On PHP 8.2 to 8.4, stay on `^2.4`: that line still gets
+fixes, on the `2.4` branch.
 
-### Requirements
-
-- `"php": ">=8.5"`; the test suite moves to PHPUnit 13.
-
-### Strict types
-
-Every file declares `strict_types=1`. What it changes for callers:
-
-- `port` must be an int. A port read from an environment variable, or from a DSN query string
-  (`?port=3307`), arrives as a string: cast it with `(int)`.
-- Your own calls are not affected: strict mode follows the file that makes the call.
+Code that only calls a driver and the query builders has nothing to change, unless it writes one of the
+properties below. What changes is for classes that extend a driver or implement an interface.
 
 ### Removed
 
-- `Database::$limit`, `$offset`, `$errorNum`, `$errorMsg`: never read (deprecated in 2.4.0).
-- The `$glue` argument of `InsertQuery::set()` and `UpdateQuery::set()`, and their `$setGlue`
-  property: assignments are always joined with a comma (deprecated in 2.4.0).
+| 2.x | 3.0.0 |
+|---|---|
+| `Database::$limit`, `$offset`, `$errorNum`, `$errorMsg` (never read) | nothing; a subclass that assigns them must stop, or it creates a dynamic property (deprecated by PHP) |
+| the `$glue` argument of `InsertQuery::set()` and `UpdateQuery::set()`, and their `$setGlue` | assignments are always joined with a comma, as before; a second positional argument is ignored, a named one (`glue:`) is an error |
 
 ### Changed
 
-- **Return types everywhere.** `connect()`, `disconnect()`, `execute()`, `loadResult()` and
-  `freeResult()` get their return types, in `DatabaseInterface` too. A class that extends a driver or
-  implements the interface must declare them.
-- **`LIMIT` / `OFFSET` are rendered by the driver.** An offset without a limit becomes
-  `LIMIT -1 OFFSET n` on SQLite and `OFFSET n` on PostgreSQL; MySQL keeps
-  `LIMIT 18446744073709551615 OFFSET n`. In 2.x the MySQL form goes to every driver, and SQLite rejects
-  it: on 2.x, pass a limit with the offset outside MySQL.
-- **`MysqliStatement`** gets typed properties (internal; matters only to a subclass).
+- **Return types.** A class that extends a driver or implements an interface must declare them:
 
-### Planned, settled with the release
+  | Method | Type |
+  |---|---|
+  | `connect()`, `disconnect()`, `freeResult()` | `void` |
+  | `execute()` | `bool` |
+  | `loadResult()` | `mixed` |
+  | `ConnectionInterface::connect()` | `mixed` (`\PDO` or `\mysqli` in the connections) |
+  | `ConnectionInterface::checkIfDriverAvailable()` | `void` |
+  | `StatementInterface::fetch()` | `mixed` |
 
-- The `e()`, `q()` and `qn()` shortcuts in `DatabaseInterface`, or their removal.
-- The public mutable properties (`tablePrefix`, `nullDate`, `nameQuote`, `dateFormat`,
-  `lastQueryStr`): `nameQuote` changes the SQL dialect when written.
-- Value-binding helpers on the builders (`whereEquals($column, $value)`), so callers stop quoting by
-  hand (a feature, not a break).
+- **`execute()` returns `true`.** It returned nothing, so `if ($db->execute())` never ran and
+  `if (!$db->execute())` always did. Look for code that tests it: it now takes the other branch, the one
+  it was written for. A failure is an exception, as before.
+- **An offset without a limit** (`setLimit(0, 20)`) is written by the driver: `LIMIT -1 OFFSET 20` on
+  SQLite, `OFFSET 20` on PostgreSQL, `LIMIT 18446744073709551615 OFFSET 20` on MySQL. The builders
+  implement `LimitQueryInterface`, whose `toString()` takes that form; a class that extends
+  `SelectQuery`, `UpdateQuery`, `DeleteQuery` or `UnionQuery` and overrides `toString()` must take the
+  argument too. `(string) $query` keeps the MySQL form.
+- **Read-only properties.** `tablePrefix`, `nullDate`, `nameQuote`, `dateFormat` and `lastQueryStr` (and
+  `mariadb` on MySQLi) can be read from outside, not written: give the prefix to the constructor. A
+  subclass that redeclares one writes `public protected(set) string $nullDate = '…';`.
+- **`StatementInterface::bindParam()`** takes `string|int|ParamType` for the type, as the two statements did.
+- **`MysqliStatement`** has typed properties (matters only to a subclass).
+
+### Also in 3.0.0
+
+- `strict_types=1` in every file. Your own calls are not affected (strict mode follows the file that makes
+  the call), and the options are converted: a port read from an environment variable or from a DSN
+  (`?port=3307`) works, and so does a numeric password from a YAML file.
+- `loadRowList('0')` keys the rows by their first column (the key was ignored).
+- `disconnect()` really closes the connection: the statement goes with it, so `getNumRows()` and
+  `getAffectedRows()` answer 0 afterwards.
+- PHPUnit 13 for the package's own tests.
+
+Kept as they are: `e()`, `q()` and `qn()` are methods of the drivers, not of `DatabaseInterface` (code typed
+against the interface calls `escape()`, `quote()` and `quoteName()`). Value-binding helpers on the builders
+are left for a minor.
 
 ## From 1.x to 2.0.0
 
